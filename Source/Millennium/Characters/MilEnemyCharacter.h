@@ -59,6 +59,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "AI")
 	bool bCanBlock = false;
 
+	/** Quest event reported when this enemy dies, e.g. "kill_footman". */
+	UPROPERTY(EditAnywhere, Category = "Story")
+	FName DeathEvent;
+
 protected:
 	virtual void Die(AActor* Killer) override;
 };

@@ -298,6 +298,11 @@ def build_level(props):
     for index, y in enumerate((-380.0, 0.0, 380.0)):
         spawn(actor_subsystem, unreal.MilEnemySpawnPoint, (800.0 if y else 950.0, y, 20.0), yaw=180.0, label="EnemySpawn_%d" % index)
 
+    # A gate Eskil walks through on his way to the enemies: starts the first lines.
+    gate = spawn(actor_subsystem, unreal.MilStoryTrigger, (-550.0, 0.0, 150.0), label="Story_Intro")
+    gate.set_editor_property("dialogue_id", "graybox_intro")
+    gate.get_component_by_class(unreal.BoxComponent).set_box_extent(unreal.Vector(120.0, 1500.0, 200.0))
+
     # A ring of graves around the fighting ground, facing inwards.
     marker = next((prop for prop in props if prop.get_name() == "SM_GraveMarker"), None)
     marker_count = 0

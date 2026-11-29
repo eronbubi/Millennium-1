@@ -5,6 +5,8 @@
 #include "Abilities/MilAbility_Melee.h"
 #include "Core/MilAssetPaths.h"
 #include "Core/MilGameplayTags.h"
+#include "Engine/GameInstance.h"
+#include "Game/MilRunState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
 AMilEnemyCharacter::AMilEnemyCharacter()
@@ -39,11 +41,23 @@ void AMilEnemyCharacter::Die(AActor* Killer)
 {
 	Super::Die(Killer);
 	SetLifeSpan(10.f);
+
+	if (!DeathEvent.IsNone())
+	{
+		if (const UGameInstance* GameInstance = GetGameInstance())
+		{
+			if (UMilRunState* RunState = GameInstance->GetSubsystem<UMilRunState>())
+			{
+				RunState->NotifyEvent(DeathEvent);
+			}
+		}
+	}
 }
 
 AMilFootman::AMilFootman()
 {
 	DisplayName = FText::FromString(TEXT("Footman"));
+	DeathEvent = TEXT("kill_footman");
 	RightHandMeshPath = MilAssets::SwordMesh;
 	LeftHandMeshPath = MilAssets::ShieldMesh;
 

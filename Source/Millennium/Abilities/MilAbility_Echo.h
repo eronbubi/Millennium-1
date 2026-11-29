@@ -18,9 +18,10 @@ class MILLENNIUM_API UMilAbility_Echo : public UMilGameplayAbility
 public:
 	UMilAbility_Echo();
 
+	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags = nullptr, const FGameplayTagContainer* TargetTags = nullptr, OUT FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 
-	/** Name of the comrade, used for the debt counter. */
+	/** Name of the comrade, used for the debt counter and for unlocking. */
 	UPROPERTY(EditDefaultsOnly, Category = "Echo")
 	FName EchoName;
 

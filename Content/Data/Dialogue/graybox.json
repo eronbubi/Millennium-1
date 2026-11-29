@@ -1,0 +1,17 @@
+{
+  "dialogues": [
+    {
+      "id": "graybox_intro",
+      "lines": [
+        { "speaker": "Footman", "text": "A man with a sword on consecrated ground. Take him." },
+        { "speaker": "Eskil", "text": "I don't know these men. My hands seem to." }
+      ]
+    },
+    {
+      "id": "graybox_cleared",
+      "lines": [
+        { "speaker": "Eskil", "text": "They died shouting my name. Like a prayer." }
+      ]
+    }
+  ]
+}

@@ -44,6 +44,7 @@ class MILLENNIUM_API AMilGameMode : public AGameModeBase
 public:
 	AMilGameMode();
 
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void StartPlay() override;
 
 	/** Spawns one wave. Uses the spawn points of the level, or a line in front of Eskil if there are none. */
@@ -69,6 +70,14 @@ public:
 	/** Set to false to keep the game mode from spawning anything, e.g. in tests. */
 	UPROPERTY(EditAnywhere, Category = "Graybox")
 	bool bSpawnWaves = true;
+
+	/** Gives Eskil every echo from the start. Story levels turn this off and unlock echoes through memories. */
+	UPROPERTY(EditAnywhere, Category = "Graybox")
+	bool bUnlockAllEchoes = true;
+
+	/** Quest started when the level begins. */
+	UPROPERTY(EditAnywhere, Category = "Graybox")
+	FName StartQuestId = TEXT("graybox_trial");
 
 private:
 	void HandleEnemyDeath(AMilCharacterBase* Enemy);

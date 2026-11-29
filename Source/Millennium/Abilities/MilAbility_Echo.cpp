@@ -17,6 +17,21 @@ UMilAbility_Echo::UMilAbility_Echo()
 	ActivationBlockedTags.AddTag(MilTags::State_EchoSuppressed);
 }
 
+bool UMilAbility_Echo::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, OUT FGameplayTagContainer* OptionalRelevantTags) const
+{
+	if (!Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags))
+	{
+		return false;
+	}
+
+	// An echo can only be called once Eskil has remembered the comrade. Worlds
+	// without a playthrough, such as test worlds, have every echo available.
+	const AActor* Avatar = ActorInfo ? ActorInfo->AvatarActor.Get() : nullptr;
+	const UGameInstance* GameInstance = Avatar ? Avatar->GetGameInstance() : nullptr;
+	const UMilRunState* RunState = GameInstance ? GameInstance->GetSubsystem<UMilRunState>() : nullptr;
+	return !RunState || RunState->IsEchoUnlocked(EchoName);
+}
+
 void UMilAbility_Echo::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
 	AMilCharacterBase* Character = GetMilCharacter();
@@ -26,6 +41,7 @@ void UMilAbility_Echo::ActivateAbility(const FGameplayAbilitySpecHandle Handle, 
 		return;
 	}
 
+	// The debt counter: every call of an echo is remembered.
 	if (const UGameInstance* GameInstance = Character->GetGameInstance())
 	{
 		if (UMilRunState* RunState = GameInstance->GetSubsystem<UMilRunState>())

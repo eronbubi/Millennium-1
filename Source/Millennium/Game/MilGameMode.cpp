@@ -5,7 +5,9 @@
 #include "Components/BillboardComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Engine/GameInstance.h"
 #include "Game/MilHUD.h"
+#include "Game/MilRunState.h"
 #include "Kismet/GameplayStatics.h"
 #include "Millennium.h"
 #include "TimerManager.h"
@@ -37,9 +39,30 @@ AMilGameMode::AMilGameMode()
 	HUDClass = AMilHUD::StaticClass();
 }
 
+void AMilGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+
+	// Before Eskil is spawned, so his echoes are available from the first frame.
+	UMilRunState* RunState = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMilRunState>() : nullptr;
+	if (RunState && bUnlockAllEchoes)
+	{
+		RunState->UnlockEcho(TEXT("Hale"));
+		RunState->UnlockEcho(TEXT("Runa"));
+	}
+}
+
 void AMilGameMode::StartPlay()
 {
 	Super::StartPlay();
+
+	if (UMilRunState* RunState = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMilRunState>() : nullptr)
+	{
+		if (!StartQuestId.IsNone() && !RunState->GetQuestProgress(StartQuestId))
+		{
+			RunState->StartQuest(StartQuestId);
+		}
+	}
 
 	if (AMilCharacterBase* Player = Cast<AMilCharacterBase>(UGameplayStatics::GetPlayerPawn(this, 0)))
 	{

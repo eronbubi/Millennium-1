@@ -4,9 +4,12 @@
 #include "Core/MilGameplayTags.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/MilGameMode.h"
+#include "Game/MilRunState.h"
+#include "Story/MilDialoguePlayer.h"
 
 namespace
 {
@@ -17,6 +20,7 @@ namespace
 	const FLinearColor ColorEcho(0.55f, 0.75f, 1.f, 1.f);
 	const FLinearColor ColorText(0.92f, 0.90f, 0.85f, 1.f);
 	const FLinearColor ColorMuted(0.72f, 0.72f, 0.72f, 1.f);
+	const FLinearColor ColorSpeaker(0.86f, 0.74f, 0.45f, 1.f);
 }
 
 void AMilHUD::DrawBar(float X, float Y, float Width, float Height, float Fraction, const FLinearColor& Fill, const FLinearColor& Back)
@@ -50,6 +54,7 @@ void AMilHUD::DrawHUD()
 	const AMilPlayerCharacter* Player = Cast<AMilPlayerCharacter>(GetOwningPawn());
 	const float Width = Canvas->SizeX;
 	const float Height = Canvas->SizeY;
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
 
 	// Enemy health bars and the lock-on marker.
 	for (TActorIterator<AMilCharacterBase> It(GetWorld()); It; ++It)
@@ -76,30 +81,102 @@ void AMilHUD::DrawHUD()
 		}
 	}
 
+	const UMilRunState* RunState = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMilRunState>() : nullptr;
+
+	// Top right: quest tracker, with the wave counter of the graybox above it.
+	float RightY = 32.f;
+	const float RightX = Width - 400.f;
+	if (const AMilGameMode* GameMode = GetWorld()->GetAuthGameMode<AMilGameMode>())
+	{
+		if (GameMode->bSpawnWaves)
+		{
+			DrawRect(ColorBack, RightX - 12.f, RightY, 372.f, 34.f);
+			DrawLabel(FString::Printf(TEXT("Wave %d   Footmen %d"), GameMode->GetWaveNumber(), GameMode->GetAliveEnemyCount()), RightX, RightY + 6.f, ColorMuted, 1.2f);
+			RightY += 40.f;
+		}
+	}
+
+	FText QuestTitle;
+	FText QuestObjective;
+	if (RunState && RunState->GetTrackedQuest(QuestTitle, QuestObjective))
+	{
+		DrawRect(ColorBack, RightX - 12.f, RightY, 372.f, 64.f);
+		DrawLabel(QuestTitle.ToString(), RightX, RightY + 6.f, ColorSpeaker, 1.3f);
+		DrawLabel(QuestObjective.ToString(), RightX, RightY + 34.f, ColorText, 1.2f);
+	}
+
+	// Bottom centre: subtitle of the running dialogue.
+	if (const UMilDialoguePlayer* Dialogue = GetWorld()->GetSubsystem<UMilDialoguePlayer>())
+	{
+		if (Dialogue->IsPlaying())
+		{
+			const FString Speaker = Dialogue->GetSpeaker().IsNone() ? FString() : Dialogue->GetSpeaker().ToString() + TEXT(":  ");
+			const FString Line = Dialogue->GetText().ToString();
+			const float Scale = 1.5f;
+
+			float SpeakerWidth = 0.f;
+			float LineWidth = 0.f;
+			float TextHeight = 0.f;
+			GetTextSize(Speaker, SpeakerWidth, TextHeight, Font, Scale);
+			GetTextSize(Line, LineWidth, TextHeight, Font, Scale);
+
+			const float Total = SpeakerWidth + LineWidth;
+			const float X = (Width - Total) * 0.5f;
+			const float Y = Height - 150.f;
+			DrawRect(ColorBack, X - 18.f, Y - 10.f, Total + 36.f, TextHeight + 20.f);
+			DrawText(Speaker, ColorSpeaker, X, Y, Font, Scale);
+			DrawText(Line, ColorText, X + SpeakerWidth, Y, Font, Scale);
+		}
+	}
+
 	if (!Player)
 	{
 		return;
 	}
 
-	// Eskil's values.
+	// Top left: Eskil's health and stamina.
 	const float BarX = 40.f;
 	const float BarY = 40.f;
 	DrawBar(BarX, BarY, 360.f, 16.f, Player->GetHealth() / FMath::Max(1.f, Player->GetMaxHealth()), ColorHealth, ColorBack);
 	DrawBar(BarX, BarY + 26.f, 300.f, 10.f, Player->GetStamina() / FMath::Max(1.f, Player->GetMaxStamina()), ColorStamina, ColorBack);
 
-	// Echoes: ready or seconds left.
-	const float HaleCooldown = Player->GetCooldownRemaining(MilTags::Cooldown_Echo_Hale);
-	const float RunaCooldown = Player->GetCooldownRemaining(MilTags::Cooldown_Echo_Runa);
-	const FString HaleText = HaleCooldown > 0.f ? FString::Printf(TEXT("[Q] Hale  %.0f"), FMath::CeilToFloat(HaleCooldown)) : FString(TEXT("[Q] Hale"));
-	const FString RunaText = RunaCooldown > 0.f ? FString::Printf(TEXT("[E] Runa  %.0f"), FMath::CeilToFloat(RunaCooldown)) : FString(TEXT("[E] Runa"));
-	DrawRect(ColorBack, BarX - 12.f, Height - 104.f, 190.f, 76.f);
-	DrawLabel(HaleText, BarX, Height - 96.f, HaleCooldown > 0.f ? ColorMuted : ColorEcho, 1.4f);
-	DrawLabel(RunaText, BarX, Height - 64.f, RunaCooldown > 0.f ? ColorMuted : ColorEcho, 1.4f);
-
-	if (const AMilGameMode* GameMode = GetWorld()->GetAuthGameMode<AMilGameMode>())
+	// Bottom left: the echoes Eskil has remembered, ready or with seconds left.
+	struct FEchoRow
 	{
-		DrawRect(ColorBack, Width - 272.f, 32.f, 232.f, 34.f);
-		DrawLabel(FString::Printf(TEXT("Wave %d   Footmen %d"), GameMode->GetWaveNumber(), GameMode->GetAliveEnemyCount()), Width - 260.f, 38.f, ColorText, 1.2f);
+		const TCHAR* Key;
+		const TCHAR* Name;
+		FGameplayTag Cooldown;
+	};
+	const FEchoRow Rows[] = {
+		{ TEXT("Q"), TEXT("Hale"), MilTags::Cooldown_Echo_Hale },
+		{ TEXT("E"), TEXT("Runa"), MilTags::Cooldown_Echo_Runa },
+	};
+
+	TArray<const FEchoRow*> Unlocked;
+	for (const FEchoRow& Row : Rows)
+	{
+		if (!RunState || RunState->IsEchoUnlocked(Row.Name))
+		{
+			Unlocked.Add(&Row);
+		}
+	}
+
+	if (Unlocked.Num() > 0)
+	{
+		const float RowHeight = 32.f;
+		const float PanelHeight = Unlocked.Num() * RowHeight + 12.f;
+		const float PanelY = Height - 28.f - PanelHeight;
+		DrawRect(ColorBack, BarX - 12.f, PanelY, 190.f, PanelHeight);
+
+		for (int32 Index = 0; Index < Unlocked.Num(); ++Index)
+		{
+			const FEchoRow& Row = *Unlocked[Index];
+			const float Remaining = Player->GetCooldownRemaining(Row.Cooldown);
+			const FString Text = Remaining > 0.f
+				? FString::Printf(TEXT("[%s] %s  %.0f"), Row.Key, Row.Name, FMath::CeilToFloat(Remaining))
+				: FString::Printf(TEXT("[%s] %s"), Row.Key, Row.Name);
+			DrawLabel(Text, BarX, PanelY + 8.f + Index * RowHeight, Remaining > 0.f ? ColorMuted : ColorEcho, 1.4f);
+		}
 	}
 
 	if (Player->IsDead())

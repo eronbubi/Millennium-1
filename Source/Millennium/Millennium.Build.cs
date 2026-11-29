@@ -17,7 +17,8 @@ public class Millennium : ModuleRules
 			"NavigationSystem",
 			"GameplayAbilities",
 			"GameplayTags",
-			"GameplayTasks"
+			"GameplayTasks",
+			"Json"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[]

@@ -1,0 +1,82 @@
+{
+  "dialogues": [
+    {
+      "id": "r1_awakening",
+      "lines": [
+        { "speaker": "Eskil", "text": "Stone. Cold. A lid above me." },
+        { "speaker": "Eskil", "text": "Eskil. That is my name. That much is left." },
+        { "speaker": "Eskil", "text": "The rest is ash." }
+      ]
+    },
+    {
+      "id": "r1_pilgrims",
+      "lines": [
+        { "speaker": "Pilgrim", "text": "Saint Eskil, who stood alone, stand with us now." },
+        { "speaker": "Pilgrim", "text": "A thousand winters, and the door has never opened." },
+        { "speaker": "Eskil", "text": "They are praying to someone. To me?" }
+      ]
+    },
+    {
+      "id": "r1_guards",
+      "lines": [
+        { "speaker": "Footman", "text": "The seal is broken! A grave robber in the shrine!" },
+        { "speaker": "Footman", "text": "Cut him down before the Warden hears of it." }
+      ]
+    },
+    {
+      "id": "r1_memory_hale",
+      "lines": [
+        { "speaker": "Eskil", "text": "A shield beside me. Always on my left." },
+        { "speaker": "Hale", "text": "Behind me, boy. I have the line." },
+        { "speaker": "Eskil", "text": "Hale. His name was Hale." }
+      ]
+    },
+    {
+      "id": "r1_maren_meet",
+      "lines": [
+        { "speaker": "Maren", "text": "I saw you. I saw you walk out of the tomb." },
+        { "speaker": "Maren", "text": "That door does not open. It has never opened." },
+        { "speaker": "Eskil", "text": "It opened." },
+        { "speaker": "Maren", "text": "Then it is true. All of it. You have come back." },
+        { "speaker": "Eskil", "text": "I don't know what I have come back as." },
+        { "speaker": "Maren", "text": "I am Maren. I will walk with you, if you will have me." },
+        { "speaker": "Maren", "text": "Someone should write this down." }
+      ]
+    },
+    {
+      "id": "r1_memory_runa",
+      "lines": [
+        { "speaker": "Runa", "text": "Hold still. You bleed like a man with somewhere better to be." },
+        { "speaker": "Eskil", "text": "Runa. She patched all of us. Twice, some days." },
+        { "speaker": "Maren", "text": "Who are you talking to?" },
+        { "speaker": "Eskil", "text": "Someone who isn't here." }
+      ]
+    },
+    {
+      "id": "r1_hale_grave",
+      "lines": [
+        { "speaker": "Maren", "text": "The Shieldbearer's stone. Pilgrims leave bread here." },
+        { "speaker": "Eskil", "text": "They remember his shield. Not that he hated the cold." },
+        { "speaker": "Maren", "text": "You speak of him as if you knew him." },
+        { "speaker": "Eskil", "text": "I think I did." }
+      ]
+    },
+    {
+      "id": "r1_osric_intro",
+      "lines": [
+        { "speaker": "Warden Osric", "text": "Thirty years I have kept this door. No one comes out of it." },
+        { "speaker": "Warden Osric", "text": "You wear his face. That is a worse crime than robbery." },
+        { "speaker": "Eskil", "text": "I don't want your shrine. Stand aside." },
+        { "speaker": "Warden Osric", "text": "Kneel, or be buried properly this time." }
+      ]
+    },
+    {
+      "id": "r1_osric_defeat",
+      "lines": [
+        { "speaker": "Warden Osric", "text": "The Order will not let a dead man walk." },
+        { "speaker": "Maren", "text": "He fought for you. He believed he fought for you." },
+        { "speaker": "Eskil", "text": "They all did. Once." }
+      ]
+    }
+  ]
+}
