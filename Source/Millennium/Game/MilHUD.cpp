@@ -16,7 +16,7 @@ namespace
 	const FLinearColor ColorEnemy(0.75f, 0.12f, 0.10f, 1.f);
 	const FLinearColor ColorEcho(0.55f, 0.75f, 1.f, 1.f);
 	const FLinearColor ColorText(0.92f, 0.90f, 0.85f, 1.f);
-	const FLinearColor ColorMuted(0.55f, 0.55f, 0.55f, 1.f);
+	const FLinearColor ColorMuted(0.72f, 0.72f, 0.72f, 1.f);
 }
 
 void AMilHUD::DrawBar(float X, float Y, float Width, float Height, float Fraction, const FLinearColor& Fill, const FLinearColor& Back)
@@ -92,8 +92,9 @@ void AMilHUD::DrawHUD()
 	const float RunaCooldown = Player->GetCooldownRemaining(MilTags::Cooldown_Echo_Runa);
 	const FString HaleText = HaleCooldown > 0.f ? FString::Printf(TEXT("[Q] Hale  %.0f"), FMath::CeilToFloat(HaleCooldown)) : FString(TEXT("[Q] Hale"));
 	const FString RunaText = RunaCooldown > 0.f ? FString::Printf(TEXT("[E] Runa  %.0f"), FMath::CeilToFloat(RunaCooldown)) : FString(TEXT("[E] Runa"));
-	DrawLabel(HaleText, BarX, Height - 90.f, HaleCooldown > 0.f ? ColorMuted : ColorEcho, 1.2f);
-	DrawLabel(RunaText, BarX, Height - 62.f, RunaCooldown > 0.f ? ColorMuted : ColorEcho, 1.2f);
+	DrawRect(ColorBack, BarX - 12.f, Height - 104.f, 190.f, 76.f);
+	DrawLabel(HaleText, BarX, Height - 96.f, HaleCooldown > 0.f ? ColorMuted : ColorEcho, 1.4f);
+	DrawLabel(RunaText, BarX, Height - 64.f, RunaCooldown > 0.f ? ColorMuted : ColorEcho, 1.4f);
 
 	if (const AMilGameMode* GameMode = GetWorld()->GetAuthGameMode<AMilGameMode>())
 	{

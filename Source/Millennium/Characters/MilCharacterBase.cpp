@@ -336,9 +336,15 @@ void AMilCharacterBase::Die(AActor* Killer)
 
 	if (DeathAnim)
 	{
+		// The placeholder death animation only covers the start of the fall;
+		// the body goes limp partway through it.
 		PlayAnimation(DeathAnim, 1.f, 0.1f, 0.f);
-		const float FreezeAfter = FMath::Max(0.1f, DeathAnim->GetPlayLength() - 0.08f);
-		GetWorldTimerManager().SetTimer(DeathPoseTimer, this, &AMilCharacterBase::FreezeDeathPose, FreezeAfter, false);
+		const float LimpAfter = FMath::Max(0.1f, DeathAnim->GetPlayLength() * 0.6f);
+		GetWorldTimerManager().SetTimer(DeathPoseTimer, this, &AMilCharacterBase::FreezeDeathPose, LimpAfter, false);
+	}
+	else
+	{
+		FreezeDeathPose();
 	}
 
 	UE_LOG(LogMillennium, Log, TEXT("%s died (killer: %s)."), *GetName(), *GetNameSafe(Killer));
@@ -347,7 +353,18 @@ void AMilCharacterBase::Die(AActor* Killer)
 
 void AMilCharacterBase::FreezeDeathPose()
 {
-	GetMesh()->bPauseAnims = true;
+	USkeletalMeshComponent* Body = GetMesh();
+	if (Body->GetSkeletalMeshAsset() && Body->GetPhysicsAsset())
+	{
+		// Ragdoll: the body falls and stays where it lands.
+		Body->SetCollisionProfileName(TEXT("Ragdoll"));
+		Body->SetAllBodiesSimulatePhysics(true);
+		Body->WakeAllRigidBodies();
+	}
+	else
+	{
+		Body->bPauseAnims = true;
+	}
 }
 
 void AMilCharacterBase::GrantAbility(TSubclassOf<UGameplayAbility> AbilityClass, const FGameplayTag& Tag)

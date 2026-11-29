@@ -219,9 +219,11 @@ UMilAbility_LightAttack::UMilAbility_LightAttack()
 {
 	SetAssetTags(FGameplayTagContainer(MilTags::Ability_Attack_Light));
 
-	Steps.Add(MakeStep(MilAssets::AnimAttack1, 1.2f, 0.35f, 0.55f, 0.85f, 18.f, 14.f, 11.f));
-	Steps.Add(MakeStep(MilAssets::AnimAttack2, 1.2f, 0.35f, 0.55f, 0.85f, 18.f, 14.f, 11.f));
-	Steps.Add(MakeStep(MilAssets::AnimAttack3, 1.2f, 0.40f, 0.62f, 0.90f, 24.f, 20.f, 14.f));
+	// Hit fractions come from Tools/unreal/build_content.py, which measures when
+	// the striking limb is fastest and when it is fully extended.
+	Steps.Add(MakeStep(MilAssets::AnimAttack1, 1.2f, 0.44f, 0.60f, 0.85f, 18.f, 14.f, 11.f));
+	Steps.Add(MakeStep(MilAssets::AnimAttack2, 1.2f, 0.44f, 0.60f, 0.85f, 18.f, 14.f, 11.f));
+	Steps.Add(MakeStep(MilAssets::AnimAttack3, 1.2f, 0.27f, 0.45f, 0.75f, 24.f, 20.f, 14.f));
 	StaminaCost = Steps[0].StaminaCost;
 }
 
@@ -229,7 +231,7 @@ UMilAbility_HeavyAttack::UMilAbility_HeavyAttack()
 {
 	SetAssetTags(FGameplayTagContainer(MilTags::Ability_Attack_Heavy));
 
-	FMilAttackStep Step = MakeStep(MilAssets::AnimHeavyAttack, 1.f, 0.50f, 0.70f, 0.92f, 40.f, 45.f, 26.f);
+	FMilAttackStep Step = MakeStep(MilAssets::AnimHeavyAttack, 1.25f, 0.63f, 0.78f, 0.92f, 40.f, 45.f, 26.f);
 	Step.Range = 210.f;
 	Step.LungeSpeed = 380.f;
 	Step.LungeDuration = 0.22f;
@@ -241,15 +243,15 @@ UMilAbility_FootmanLight::UMilAbility_FootmanLight()
 {
 	SetAssetTags(FGameplayTagContainer(MilTags::Ability_Attack_Light));
 
-	Steps.Add(MakeStep(MilAssets::AnimAttack1, 0.85f, 0.35f, 0.55f, 0.90f, 20.f, 18.f, 0.f));
-	Steps.Add(MakeStep(MilAssets::AnimAttack2, 0.85f, 0.35f, 0.55f, 0.95f, 22.f, 18.f, 0.f));
+	Steps.Add(MakeStep(MilAssets::AnimAttack1, 0.85f, 0.44f, 0.60f, 0.90f, 20.f, 18.f, 0.f));
+	Steps.Add(MakeStep(MilAssets::AnimAttack2, 0.85f, 0.44f, 0.60f, 0.95f, 22.f, 18.f, 0.f));
 }
 
 UMilAbility_FootmanHeavy::UMilAbility_FootmanHeavy()
 {
 	SetAssetTags(FGameplayTagContainer(MilTags::Ability_Attack_Heavy));
 
-	FMilAttackStep Step = MakeStep(MilAssets::AnimHeavyAttack, 0.8f, 0.50f, 0.72f, 0.97f, 38.f, 40.f, 0.f);
+	FMilAttackStep Step = MakeStep(MilAssets::AnimHeavyAttack, 0.8f, 0.63f, 0.78f, 0.97f, 38.f, 40.f, 0.f);
 	Step.Range = 210.f;
 	Step.LungeSpeed = 360.f;
 	Step.LungeDuration = 0.25f;

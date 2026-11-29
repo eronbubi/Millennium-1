@@ -189,9 +189,10 @@ void AMilPlayerCharacter::UpdateLockOn(float DeltaSeconds)
 
 	const FVector ToTarget = Target->GetActorLocation() - GetActorLocation();
 
-	FRotator DesiredView = (Target->GetActorLocation() - (GetActorLocation() + FVector(0.f, 0.f, 60.f))).Rotation();
-	DesiredView.Pitch = FMath::Clamp(DesiredView.Pitch - 12.f, -40.f, 20.f);
-	DesiredView.Roll = 0.f;
+	// Look along the line to the target, a little from above. The camera sits
+	// lower when the target is far away, so distant enemies stay in view.
+	FRotator DesiredView(0.f, ToTarget.Rotation().Yaw, 0.f);
+	DesiredView.Pitch = FMath::GetMappedRangeValueClamped(FVector2D(150.f, 1200.f), FVector2D(-18.f, -8.f), ToTarget.Size2D());
 	Controller->SetControlRotation(FMath::RInterpTo(Controller->GetControlRotation(), DesiredView, DeltaSeconds, 9.f));
 
 	if (CanMove())
