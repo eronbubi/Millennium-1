@@ -112,6 +112,38 @@ void AMilSmokeTestDriver::Tick(float DeltaSeconds)
 	}
 }
 
+void AMilSmokeTestDriver::LoadRoute()
+{
+	if (bRouteLoaded)
+	{
+		return;
+	}
+	bRouteLoaded = true;
+
+	TArray<TPair<FString, FVector>> Points;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->ActorHasTag(TEXT("MilRoute")))
+		{
+			continue;
+		}
+		for (const FName& Tag : It->Tags)
+		{
+			const FString Order = Tag.ToString();
+			if (Order.StartsWith(TEXT("R")) && Order.Len() > 1 && Order.Mid(1).IsNumeric())
+			{
+				Points.Emplace(Order, It->GetActorLocation());
+			}
+		}
+	}
+	Points.Sort([](const TPair<FString, FVector>& A, const TPair<FString, FVector>& B) { return A.Key < B.Key; });
+	for (const TPair<FString, FVector>& Point : Points)
+	{
+		Route.Add(Point.Value);
+	}
+	UE_LOG(LogMillennium, Log, TEXT("MIL_SMOKE route points=%d"), Route.Num());
+}
+
 void AMilSmokeTestDriver::DriveBot(AMilPlayerCharacter& Eskil)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -124,13 +156,29 @@ void AMilSmokeTestDriver::DriveBot(AMilPlayerCharacter& Eskil)
 	}
 	if (!Target)
 	{
-		// Nothing to fight: walk on. Levels run along +X with their doors on
-		// the centre line, so the bot heads that way and drifts back to Y = 0.
+		// Nothing to fight: walk on. A level can lay out a route with actors
+		// tagged "MilRoute" plus an order tag such as "R007"; without one the
+		// bot heads along +X and drifts back to Y = 0.
+		LoadRoute();
+		const FVector Location = Eskil.GetActorLocation();
+		while (Route.IsValidIndex(RouteIndex + 1)
+			&& (FVector::Dist2D(Location, Route[RouteIndex]) < 350.f
+				|| FVector::Dist2D(Location, Route[RouteIndex + 1]) < FVector::Dist2D(Route[RouteIndex], Route[RouteIndex + 1])))
+		{
+			++RouteIndex;
+		}
+
+		float Yaw = 0.f;
+		float Sideways = FMath::Clamp(-Location.Y / 200.f, -1.f, 1.f);
+		if (Route.IsValidIndex(RouteIndex))
+		{
+			Yaw = (Route[RouteIndex] - Location).GetSafeNormal2D().Rotation().Yaw;
+			Sideways = 0.f;
+		}
 		if (AController* BotController = Eskil.GetController())
 		{
-			BotController->SetControlRotation(FRotator(-10.f, 0.f, 0.f));
+			BotController->SetControlRotation(FRotator(-10.f, Yaw, 0.f));
 		}
-		const float Sideways = FMath::Clamp(-Eskil.GetActorLocation().Y / 200.f, -1.f, 1.f);
 		Eskil.InputMove(FVector2D(Sideways, 1.f));
 		return;
 	}

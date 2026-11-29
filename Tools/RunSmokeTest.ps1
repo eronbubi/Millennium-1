@@ -30,7 +30,7 @@ $project = Join-Path $root 'Millennium.uproject'
 
 if (Test-Path $log) { Clear-Content $log }
 
-$arguments = "`"$project`" $Map -game -windowed -ResX=1280 -ResY=720 -nosplash -unattended -nopause -ExecCmds=`"Mil.SmokeTest $Seconds`" -abslog=`"$log`""
+$arguments = "`"$project`" $Map -game -RenderOffscreen -ResX=1280 -ResY=720 -nosplash -nosound -unattended -nopause -ExecCmds=`"Mil.SmokeTest $Seconds`" -abslog=`"$log`""
 $process = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
 
 # The game quits by itself. Give it generous time for the first shader compile.

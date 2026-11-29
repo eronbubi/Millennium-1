@@ -173,6 +173,53 @@ def ground(seed, tile_cm):
     return np.clip(base, 0.0, 1.0), normal_from_height(height, tile_cm, 3.0), orm
 
 
+def meadow(seed, tile_cm):
+    """Northern meadow grass: green and straw-coloured patches, moss, blade streaks."""
+    rng = np.random.default_rng(seed)
+    coarse = fbm(rng, 4, 4, 5)
+    dry = smoothstep(0.52, 0.70, fbm(rng, 6, 6, 4))
+    moss = smoothstep(0.50, 0.66, fbm(rng, 10, 10, 3))
+    blades = fbm(rng, 192, 48, 2) * 0.6 + fbm(rng, 48, 192, 2) * 0.4
+    fine = fbm(rng, 96, 96, 2)
+    soil = smoothstep(0.70, 0.80, fbm(rng, 28, 28, 3))
+
+    base = mix(color_field((0.12, 0.16, 0.05)), color_field((0.22, 0.24, 0.08)), coarse[..., None])
+    base = mix(base, color_field((0.36, 0.31, 0.14)), (dry * 0.75)[..., None])
+    base = mix(base, color_field((0.08, 0.12, 0.04)), (moss * 0.5)[..., None])
+    base = mix(base, color_field((0.20, 0.15, 0.10)), (soil * 0.7)[..., None])
+    base *= (0.70 + 0.55 * blades)[..., None]
+
+    height = np.clip(blades * 0.7 + fine * 0.3 - soil * 0.3, 0.0, 1.0)
+    occlusion = occlusion_from_height(height, 1.0)
+    roughness = np.clip(0.88 + fine * 0.08, 0.0, 1.0)
+    orm = np.dstack((occlusion, roughness, np.zeros_like(height)))
+    return np.clip(base, 0.0, 1.0), normal_from_height(height, tile_cm, 1.5), orm
+
+
+def cliff(seed, tile_cm):
+    """Weathered grey rock with layers, cracks and patches of lichen."""
+    rng = np.random.default_rng(seed)
+    v = (np.arange(SIZE) + 0.5) / SIZE
+    warp = fbm(rng, 3, 3, 4)
+    strata = 0.5 + 0.5 * np.sin(2.0 * np.pi * (5.0 * v[:, None] + 1.5 * warp))
+    coarse = fbm(rng, 5, 5, 5)
+    fine = fbm(rng, 64, 64, 3)
+    cracks = smoothstep(0.035, 0.0, np.abs(fbm(rng, 8, 8, 4) - 0.5))
+    lichen = smoothstep(0.62, 0.74, fbm(rng, 12, 12, 4))
+
+    height = np.clip(coarse * 0.55 + strata * 0.2 + fine * 0.25 - cracks * 0.45, 0.0, 1.0)
+    base = mix(color_field((0.27, 0.27, 0.26)), color_field((0.44, 0.43, 0.40)), (coarse * 0.7 + strata * 0.3)[..., None])
+    base *= (0.85 + 0.3 * fine)[..., None]
+    base = mix(base, color_field((0.30, 0.33, 0.18)), (lichen * 0.6)[..., None])
+    base = mix(base, color_field((0.10, 0.10, 0.10)), (cracks * 0.8)[..., None])
+
+    occlusion = occlusion_from_height(height, 1.5)
+    base *= (0.75 + 0.25 * occlusion)[..., None]
+    roughness = np.clip(0.80 + fine * 0.15 - lichen * 0.05, 0.0, 1.0)
+    orm = np.dstack((occlusion, roughness, np.zeros_like(height)))
+    return np.clip(base, 0.0, 1.0), normal_from_height(height, tile_cm, 4.0), orm
+
+
 def wood_planks(seed, tile_cm, planks):
     """Upright planks of old dark wood."""
     rng = np.random.default_rng(seed)
@@ -243,6 +290,8 @@ def main():
 
     write_set("Ground", ground(seed=37, tile_cm=600.0))
     write_set("Wood", wood_planks(seed=41, tile_cm=200.0, planks=8))
+    write_set("Grass", meadow(seed=53, tile_cm=600.0))
+    write_set("Rock", cliff(seed=67, tile_cm=500.0))
 
 
 if __name__ == "__main__":

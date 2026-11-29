@@ -19,11 +19,16 @@ import json
 import math
 import os
 
+import sys
+
 import unreal
 
 PROJECT_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 EXPORT_DIR = os.path.join(PROJECT_DIR, "Art", "Export")
 OUT_DIR = os.path.join(PROJECT_DIR, "Tools", "_out")
+
+sys.path.insert(0, os.path.join(PROJECT_DIR, "Tools", "world"))
+import region1  # noqa: E402  shape of region 1, shared with Blender
 
 MATERIAL_DIR = "/Game/Millennium/Materials"
 PROP_DIR = "/Game/Millennium/Props"
@@ -138,10 +143,12 @@ SURFACE_MATERIALS = {
     "M_ShieldWood": ((0.20, 0.13, 0.08), 0.0, 0.75),
     "M_BannerCloth": ((0.24, 0.025, 0.03), 0.0, 0.90),
     "M_Wax": ((0.78, 0.72, 0.58), 0.0, 0.50),
+    "M_Bark": ((0.085, 0.072, 0.060), 0.0, 0.95),
+    "M_Canvas": ((0.40, 0.35, 0.26), 0.0, 0.95),
 }
 
 # Cloth is seen from both sides; the stone of statues is used on a skinned body.
-TWO_SIDED_MATERIALS = ("M_BannerCloth",)
+TWO_SIDED_MATERIALS = ("M_BannerCloth", "M_Canvas")
 SKINNED_MATERIALS = ("M_GraveStone",)
 
 
@@ -250,6 +257,7 @@ WORLD_MATERIALS = {
     "M_Flagstone": ("Flagstone", 400.0),
     "M_Ground": ("Ground", 600.0),
     "M_Wood": ("Wood", 200.0),
+    "M_Rock": ("Rock", 500.0),
 }
 
 
@@ -282,11 +290,15 @@ def import_textures():
         if name.endswith("_Normal"):
             texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
             texture.set_editor_property("srgb", False)
-        elif name.endswith("_ORM"):
+        elif name.endswith("_ORM") or name.endswith("_Mask"):
             texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
             texture.set_editor_property("srgb", False)
         else:
             texture.set_editor_property("srgb", True)
+        if name.endswith("_Mask"):
+            # Laid over the map once: no repetition at the edges.
+            try_set(texture, "address_x", unreal.TextureAddress.TA_CLAMP)
+            try_set(texture, "address_y", unreal.TextureAddress.TA_CLAMP)
         unreal.EditorAssetLibrary.save_loaded_asset(texture)
         count += 1
     report("textures=%d" % count)
@@ -426,7 +438,13 @@ def build_world_materials():
 # --- Props from Blender ------------------------------------------------------
 
 # Props that characters walk through: cloth and small things on the ground.
-PROPS_WITHOUT_COLLISION = ("SM_Banner", "SM_Candles")
+PROPS_WITHOUT_COLLISION = ("SM_Banner", "SM_Candles", "SM_GrassTuft") + ("SM_Spruce_A", "SM_Spruce_B", "SM_Spruce_C", "SM_DeadTree")
+# Trees collide through invisible trunk colliders (SM_TrunkCollider), so
+# characters can walk under the branches.
+TREES = ("SM_Spruce_A", "SM_Spruce_B", "SM_Spruce_C", "SM_DeadTree")
+PROPS_OWN_COLLISION = ()
+PROPS_COMPLEX_COLLISION = ("SM_Terrain_Region1",)
+NANITE_PROPS = TREES + ("SM_Rock_A", "SM_Rock_B", "SM_Rock_C", "SM_Rock_D", "SM_GrassTuft")
 
 
 def import_props(materials):
@@ -472,15 +490,34 @@ def import_props(materials):
                     asset.set_material(index, managed)
                     replaced += 1
 
-            # Simple box collision so characters cannot walk through the prop.
-            mesh_subsystem.remove_collisions(asset)
-            if asset.get_name() not in PROPS_WITHOUT_COLLISION:
-                mesh_subsystem.add_simple_collisions(asset, unreal.ScriptCollisionShapeType.BOX)
+            name = asset.get_name()
+            if name in PROPS_COMPLEX_COLLISION:
+                # The ground: characters walk on the triangles themselves.
+                mesh_subsystem.remove_collisions(asset)
+                body = asset.get_editor_property("body_setup")
+                try_set(body, "collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+            elif name not in PROPS_OWN_COLLISION:
+                # A simple hull so characters cannot walk through the prop.
+                mesh_subsystem.remove_collisions(asset)
+                if name not in PROPS_WITHOUT_COLLISION:
+                    shape = unreal.ScriptCollisionShapeType.BOX
+                    if name.startswith("SM_Rock"):
+                        shape = getattr(unreal.ScriptCollisionShapeType, "NDOP26", shape)
+                    mesh_subsystem.add_simple_collisions(asset, shape)
+                    if mesh_subsystem.get_simple_collision_count(asset) == 0:
+                        mesh_subsystem.add_simple_collisions(asset, unreal.ScriptCollisionShapeType.BOX)
+
+            # Nanite for the many copies of nature; never for the ground, whose
+            # collision must keep every triangle.
+            settings = asset.get_editor_property("nanite_settings")
+            try_set(settings, "enabled", name in NANITE_PROPS)
+            try_set(asset, "nanite_settings", settings)
+
             unreal.EditorAssetLibrary.save_loaded_asset(asset)
             bounds = asset.get_bounds().box_extent
-            report("prop %s size_cm=(%.0f, %.0f, %.0f) verts=%d materials_replaced=%d" % (
+            report("prop %s size_cm=(%.0f, %.0f, %.0f) verts=%d materials_replaced=%d collision_shapes=%d" % (
                 asset.get_path_name(), bounds.x * 2.0, bounds.y * 2.0, bounds.z * 2.0,
-                mesh_subsystem.get_number_verts(asset, 0), replaced))
+                mesh_subsystem.get_number_verts(asset, 0), replaced, mesh_subsystem.get_simple_collision_count(asset)))
             imported.append(asset)
 
     # The importer creates a material per Blender material. They are replaced
@@ -656,9 +693,9 @@ def add_shrine_lighting(actor_subsystem):
     sky_component.set_editor_property("real_time_capture", True)
     sky_component.set_intensity(2.5)
 
-    fog = spawn(actor_subsystem, unreal.ExponentialHeightFog, (0.0, 0.0, 0.0), label="Fog")
-    try_set(fog.component, "fog_density", 0.009)
-    try_set(fog.component, "fog_height_falloff", 0.12)
+    fog = spawn(actor_subsystem, unreal.ExponentialHeightFog, (0.0, 0.0, -2000.0), label="Fog")
+    try_set(fog.component, "fog_density", 0.018)
+    try_set(fog.component, "fog_height_falloff", 0.05)
     try_set(fog.component, "enable_volumetric_fog", True)
     try_set(fog.component, "volumetric_fog_scattering_distribution", 0.65)
 
@@ -671,6 +708,308 @@ def add_shrine_lighting(actor_subsystem):
         try_set(settings, "override_" + name, True)
         try_set(settings, name, value)
     try_set(volume, "settings", settings)
+
+
+# --- Materials of the open land ---------------------------------------------------
+
+class Graph:
+    """Small helper to wire material nodes and remember failed links."""
+
+    def __init__(self, material):
+        self.material = material
+        self.library = unreal.MaterialEditingLibrary
+        self.failed = []
+        self.row = 0
+
+    def node(self, expression_class, **properties):
+        self.row += 1
+        expression = self.library.create_material_expression(
+            self.material, expression_class, -1600 + (self.row % 6) * 220, -1200 + (self.row // 6) * 140)
+        for key, value in properties.items():
+            expression.set_editor_property(key, value)
+        return expression
+
+    def link(self, source, target, target_input):
+        node, output = source if isinstance(source, tuple) else (source, "")
+        if not self.library.connect_material_expressions(node, output, target, target_input):
+            self.failed.append("%s.%s -> %s.%s" % (node.get_name(), output, target.get_name(), target_input))
+
+    def op(self, expression_class, a, b=None, **properties):
+        result = self.node(expression_class, **properties)
+        self.link(a, result, "A" if b is not None or expression_class in (unreal.MaterialExpressionMultiply,
+                                                                          unreal.MaterialExpressionAdd,
+                                                                          unreal.MaterialExpressionSubtract,
+                                                                          unreal.MaterialExpressionDivide) else "")
+        if b is not None:
+            self.link(b, result, "B")
+        return result
+
+    def unary(self, expression_class, source, **properties):
+        result = self.node(expression_class, **properties)
+        self.link(source, result, "")
+        return result
+
+    def mask(self, source, r=False, g=False, b=False):
+        return self.unary(unreal.MaterialExpressionComponentMask, source, r=r, g=g, b=b, a=False)
+
+    def color(self, rgb):
+        return self.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0))
+
+    def scalar(self, value):
+        return self.node(unreal.MaterialExpressionConstant, r=value)
+
+    def lerp(self, a, b, alpha=None, const_alpha=0.5):
+        result = self.node(unreal.MaterialExpressionLinearInterpolate, const_alpha=const_alpha)
+        self.link(a, result, "A")
+        self.link(b, result, "B")
+        if alpha is not None:
+            self.link(alpha, result, "Alpha")
+        return result
+
+    def texture(self, name, uv, sampler=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR):
+        sample = self.node(unreal.MaterialExpressionTextureSample, texture=unreal.load_asset(TEXTURE_DIR + "/" + name),
+                           sampler_type=sampler)
+        self.link(uv, sample, "UVs")
+        return sample
+
+    def output(self, source, material_property):
+        node, output = source if isinstance(source, tuple) else (source, "")
+        self.library.connect_material_property(node, output, material_property)
+
+    def finish(self, path):
+        self.library.recompile_material(self.material)
+        unreal.EditorAssetLibrary.save_asset(path)
+        report("nature material %s expressions=%d failed_links=%d %s" % (
+            path.split("/")[-1], self.library.get_num_material_expressions(self.material), len(self.failed),
+            "; ".join(self.failed[:4])))
+        return self.material
+
+
+def build_terrain_material():
+    """Grass on the flat, the trodden road from the ground mask, rock on steep
+    slopes and snow high on the mountains. Every texture is laid out in world
+    space, so the terrain needs no UVs."""
+    material, path = new_or_cleared_material("M_Terrain")
+    graph = Graph(material)
+
+    position = graph.node(unreal.MaterialExpressionWorldPosition)
+    xy = graph.mask(position, r=True, g=True)
+    z = graph.mask(position, b=True)
+
+    def planar(texture, tile_cm):
+        return graph.texture(texture, graph.op(unreal.MaterialExpressionDivide, xy, const_b=tile_cm))
+
+    grass = graph.lerp(planar("T_Grass_BaseColor", 600.0), planar("T_Grass_BaseColor", 2900.0), const_alpha=0.35)
+
+    # Ground mask over region1.CORE: R = road, G = forest floor.
+    x0, y0, x1, y1 = region1.CORE
+    origin = graph.node(unreal.MaterialExpressionConstant2Vector, r=x0, g=y0)
+    extent = graph.node(unreal.MaterialExpressionConstant2Vector, r=x1 - x0, g=y1 - y0)
+    mask_uv = graph.op(unreal.MaterialExpressionDivide, graph.op(unreal.MaterialExpressionSubtract, xy, origin), extent)
+    ground_mask = graph.texture("T_Region1_Mask", mask_uv, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    road = graph.mask(ground_mask, r=True)
+    forest = graph.mask(ground_mask, g=True)
+
+    litter = graph.op(unreal.MaterialExpressionMultiply, grass, graph.color((0.62, 0.48, 0.34)))
+    grass = graph.lerp(grass, litter, graph.op(unreal.MaterialExpressionMultiply, forest, const_b=0.7))
+    base = graph.lerp(grass, planar("T_Ground_BaseColor", 450.0), road)
+
+    # Rock from three sides, weighted by the direction the slope faces.
+    normal = graph.node(unreal.MaterialExpressionVertexNormalWS)
+    weights = graph.node(unreal.MaterialExpressionPower, const_exponent=6.0)
+    graph.link(graph.unary(unreal.MaterialExpressionAbs, normal), weights, "Base")
+    total = graph.op(unreal.MaterialExpressionDotProduct, weights, graph.color((1.0, 1.0, 1.0)))
+    weights = graph.op(unreal.MaterialExpressionDivide, weights, total)
+    scaled = graph.op(unreal.MaterialExpressionDivide, position, const_b=500.0)
+    rock = None
+    for uv, channel in ((graph.mask(scaled, g=True, b=True), "r"), (graph.mask(scaled, r=True, b=True), "g"),
+                        (graph.mask(scaled, r=True, g=True), "b")):
+        part = graph.op(unreal.MaterialExpressionMultiply, graph.texture("T_Rock_BaseColor", uv),
+                        graph.mask(weights, **{channel: True}))
+        rock = part if rock is None else graph.op(unreal.MaterialExpressionAdd, rock, part)
+
+    upward = graph.mask(normal, b=True)
+    slope = graph.unary(unreal.MaterialExpressionSaturate, graph.op(
+        unreal.MaterialExpressionMultiply, graph.op(unreal.MaterialExpressionSubtract, graph.scalar(0.84), upward), const_b=6.0))
+    color = graph.lerp(base, rock, slope)
+
+    snow_height = graph.unary(unreal.MaterialExpressionSaturate, graph.op(
+        unreal.MaterialExpressionDivide, graph.op(unreal.MaterialExpressionSubtract, z, const_b=7000.0), const_b=1500.0))
+    snow = graph.op(unreal.MaterialExpressionMultiply, snow_height,
+                    graph.unary(unreal.MaterialExpressionOneMinus, graph.op(unreal.MaterialExpressionMultiply, slope, const_b=0.7)))
+    color = graph.lerp(color, graph.color((0.80, 0.82, 0.86)), snow)
+
+    graph.output(color, unreal.MaterialProperty.MP_BASE_COLOR)
+    graph.output(graph.scalar(0.9), unreal.MaterialProperty.MP_ROUGHNESS)
+    graph.output(graph.scalar(0.3), unreal.MaterialProperty.MP_SPECULAR)
+    return graph.finish(path)
+
+
+def build_instanced_color_material(name, dark, light, roughness, two_sided):
+    """One colour per instance, picked between dark and light: forests and grass do not look copied."""
+    material, path = new_or_cleared_material(name)
+    material.set_editor_property("two_sided", two_sided)
+    graph = Graph(material)
+    variation = graph.node(unreal.MaterialExpressionPerInstanceRandom)
+    graph.output(graph.lerp(graph.color(dark), graph.color(light), variation), unreal.MaterialProperty.MP_BASE_COLOR)
+    graph.output(graph.scalar(roughness), unreal.MaterialProperty.MP_ROUGHNESS)
+    graph.output(graph.scalar(0.25), unreal.MaterialProperty.MP_SPECULAR)
+    return graph.finish(path)
+
+
+INSTANCED_MATERIALS = ("M_Needles", "M_GrassBlade", "M_Bark", "M_Rock")
+
+
+def build_nature_materials(materials):
+    created = {
+        "M_Terrain": build_terrain_material(),
+        "M_Needles": build_instanced_color_material("M_Needles", (0.025, 0.055, 0.028), (0.055, 0.085, 0.035), 0.85, False),
+        "M_GrassBlade": build_instanced_color_material("M_GrassBlade", (0.10, 0.14, 0.04), (0.26, 0.25, 0.09), 0.9, True),
+    }
+    materials.update(created)
+    for name in INSTANCED_MATERIALS:
+        material = materials.get(name)
+        if not material:
+            continue
+        for usage in ("MATUSAGE_INSTANCED_STATIC_MESHES", "MATUSAGE_NANITE"):
+            if hasattr(unreal.MaterialUsage, usage):
+                unreal.MaterialEditingLibrary.set_material_usage(material, getattr(unreal.MaterialUsage, usage))
+        unreal.EditorAssetLibrary.save_asset(material.get_path_name().split(".")[0])
+    return created
+
+
+# --- The open land around the shrine ---------------------------------------------
+
+def check_terrain_orientation():
+    """Traces down on the terrain where the land is not mirror-symmetric and
+    compares with region1. A large error means Y came out mirrored."""
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    errors = []
+    for x, y in ((9000.0, 4000.0), (16000.0, 6000.0), (27000.0, -5000.0), (12000.0, -7000.0)):
+        hit = unreal.SystemLibrary.line_trace_single(
+            world, unreal.Vector(x, y, 50000.0), unreal.Vector(x, y, -50000.0),
+            unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], unreal.DrawDebugTrace.NONE, True)
+        if not hit:
+            errors.append("miss")
+            continue
+        location = [value for value in hit.to_tuple() if isinstance(value, unreal.Vector)][0]
+        errors.append("%.0f" % (location.z - region1.height(x, y)))
+    report("terrain check: trace minus expected height in cm = %s (mirrored would be %s)" % (
+        ", ".join(errors), ", ".join("%.0f" % (region1.height(x, -y) - region1.height(x, y))
+                                     for x, y in ((9000.0, 4000.0), (16000.0, 6000.0), (27000.0, -5000.0), (12000.0, -7000.0)))))
+
+
+def build_outdoors(actor_subsystem, materials, prop, box, place, fire, candles):
+    """Terrain, forest, rocks and grass, the old battlefield, the pilgrim camp
+    and the shrines along the road. Layout and heights come from region1."""
+    terrain = prop.get("SM_Terrain_Region1")
+    if terrain:
+        actor = spawn(actor_subsystem, unreal.StaticMeshActor, (0.0, 0.0, 0.0), label="Terrain")
+        actor.static_mesh_component.set_static_mesh(terrain)
+
+    scattered = region1.scatter()
+    settings = {
+        # mesh: (cull distance in cm, collision, shadow)
+        "SM_GrassTuft": (6000.0, False, False),
+    }
+    total = 0
+    for name, placements in sorted(scattered.items()):
+        mesh = prop.get(name)
+        if not mesh or not placements:
+            continue
+        cull, collision, shadow = settings.get(name, (0.0, True, True))
+        transforms = [unreal.Transform(location=unreal.Vector(x, y, z),
+                                       rotation=unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw),
+                                       scale=unreal.Vector(scale, scale, scale))
+                      for x, y, z, yaw, pitch, roll, scale in placements]
+        instances = spawn(actor_subsystem, unreal.MilInstanceSet, (0.0, 0.0, 0.0), label="Nature_" + name[3:])
+        instances.set_instances(mesh, transforms, cull, collision, shadow)
+        total += instances.get_instance_count()
+    collider = prop.get("SM_TrunkCollider")
+    if collider:
+        transforms = [unreal.Transform(location=unreal.Vector(x, y, z), rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw),
+                                       scale=unreal.Vector(scale, scale, 1.0))
+                      for name in TREES for x, y, z, yaw, pitch, roll, scale in scattered.get(name, [])]
+        trunks = spawn(actor_subsystem, unreal.MilInstanceSet, (0.0, 0.0, 0.0), label="Nature_TrunkColliders")
+        trunks.set_instances(collider, transforms, 0.0, True, False)
+        trunks.set_actor_hidden_in_game(True)
+        report("trunk colliders=%d" % trunks.get_instance_count())
+    report("nature instances=%d %s" % (total, {name[3:]: len(value) for name, value in scattered.items()}))
+
+    def ground(x, y):
+        return region1.height(x, y)
+
+    rng = __import__("random").Random(7)
+
+    # The old battlefield: rows of graves, swords in the earth, broken walls.
+    cx, cy, radius = region1.BATTLEFIELD
+    index = 0
+    for row in range(5):
+        for column in range(7):
+            x = cx - 1500.0 + column * 480.0 + rng.uniform(-80.0, 80.0)
+            y = cy - 1100.0 + row * 520.0 + rng.uniform(-80.0, 80.0)
+            if region1.road_info(x, y)[0] < 450.0:
+                continue
+            if rng.random() < 0.55:
+                place("SM_GraveMarker", "Battle_Grave_%02d" % index, (x, y, ground(x, y) - 10.0), yaw=90.0 + rng.uniform(-12.0, 12.0))
+            else:
+                sword = place("SM_ArmingSword", "Battle_Sword_%02d" % index, (x, y, ground(x, y) + 52.0), yaw=rng.uniform(0.0, 360.0))
+                if sword:
+                    sword.set_actor_rotation(unreal.Rotator(roll=rng.uniform(-10.0, 10.0), pitch=-90.0 + rng.uniform(-12.0, 12.0),
+                                                            yaw=rng.uniform(0.0, 360.0)), False)
+            index += 1
+    for index in range(6):
+        x = cx + rng.uniform(-radius, radius) * 0.8
+        y = cy + rng.uniform(-radius, radius) * 0.8
+        if region1.road_info(x, y)[0] < 500.0:
+            continue
+        shield = place("SM_RoundShield", "Battle_Shield_%d" % index, (x, y, ground(x, y) + 6.0))
+        if shield:
+            shield.set_actor_rotation(unreal.Rotator(roll=rng.uniform(-8.0, 8.0), pitch=rng.uniform(80.0, 95.0),
+                                                     yaw=rng.uniform(0.0, 360.0)), False)
+    masonry = materials.get("M_Masonry")
+    for index, (x, y, length, height_cm, yaw) in enumerate((
+            (cx - 2200.0, cy - 1500.0, 900.0, 260.0, 12.0), (cx + 1300.0, cy + 1700.0, 600.0, 140.0, -20.0),
+            (cx + 1600.0, cy + 2300.0, 1100.0, 320.0, 75.0), (cx - 900.0, cy - 2000.0, 500.0, 90.0, 40.0))):
+        if region1.road_info(x, y)[0] < length / 2.0 + 500.0:
+            report("skipped ruin %d: it would block the road" % index)
+            continue
+        wall = box("Battle_Ruin_%d" % index, (x - length / 2.0, y - 60.0, ground(x, y) - 120.0),
+                   (x + length / 2.0, y + 60.0, ground(x, y) + height_cm), masonry)
+        wall.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw), False)
+    for index, (x, y, tilt) in enumerate(((cx + 900.0, cy + 1300.0, 0.0), (cx - 1200.0, cy - 1600.0, 14.0))):
+        pillar = place("SM_Pillar", "Battle_Pillar_%d" % index, (x, y, ground(x, y) - 40.0), yaw=rng.uniform(0.0, 360.0),
+                       scale=(0.9, 0.9, 0.45 + 0.2 * index))
+        if pillar and tilt:
+            pillar.set_actor_rotation(unreal.Rotator(roll=tilt, pitch=0.0, yaw=30.0), False)
+
+    # The pilgrim camp beside the road: tents around a fire.
+    cx, cy, radius = region1.CAMP
+    fire("Camp_Fire", (cx, cy, ground(cx, cy)), intensity=70.0, radius=1600.0, shadows=True)
+    for index, angle in enumerate((20.0, 110.0, 200.0, 290.0)):
+        x = cx + math.cos(math.radians(angle)) * 650.0
+        y = cy + math.sin(math.radians(angle)) * 650.0
+        place("SM_Tent", "Camp_Tent_%d" % index, (x, y, ground(x, y) - 3.0), yaw=angle + 90.0)
+    for index, angle in enumerate((65.0, 245.0)):
+        x = cx + math.cos(math.radians(angle)) * 420.0
+        y = cy + math.sin(math.radians(angle)) * 420.0
+        candles("Camp_Candles_%d" % index, (x, y, ground(x, y)), yaw=angle)
+    banner_x, banner_y = cx - 300.0, cy + 950.0
+    box("Camp_BannerPole", (banner_x - 8.0, banner_y - 8.0, ground(banner_x, banner_y) - 50.0),
+        (banner_x + 8.0, banner_y + 8.0, ground(banner_x, banner_y) + 520.0), materials.get("M_Wood"))
+    place("SM_Banner", "Camp_Banner", (banner_x, banner_y + 10.0, ground(banner_x, banner_y) + 500.0))
+
+    # Wayside shrines: a stone with candles every stretch of the road.
+    for index, road_x in enumerate((9500.0, 15000.0, 19000.0, 30500.0)):
+        x, y, z = region1.road_point_near_x(road_x)
+        side = 1.0 if index % 2 == 0 else -1.0
+        px, py = x + 80.0, y + side * 520.0
+        place("SM_GraveMarker", "Wayside_Stone_%d" % index, (px, py, ground(px, py) - 10.0), yaw=90.0 * side)
+        candles("Wayside_Candles_%d" % index, (px - 60.0, py - side * 90.0, ground(px - 60.0, py - side * 90.0)), yaw=90.0)
+
+    # Fires along the outer shrine wall so the way out is easy to find.
+    for index, (x, y) in enumerate(((5550.0, -480.0), (5550.0, 480.0))):
+        fire("Shrine_Gate_Fire_%d" % index, (x, y, ground(x, y)), intensity=55.0, radius=1300.0)
 
 
 def build_shrine_level(props, materials):
@@ -803,35 +1142,48 @@ def build_shrine_level(props, materials):
         place("SM_GraveMarker", "Grave_%02d" % grave_index, (x, 1180.0, 0.0), yaw=-90.0)
         grave_index += 1
 
-    # --- Gate court: x 5300-7400, where the Warden waits -----------------------
+    # --- The Warden's keep: x 34000-36200, on its own hill -------------------
     gate_height = 520.0
-    box("Gate_Floor", (5300.0, -1100.0, -100.0), (7500.0, 1100.0, 0.0), flagstone)
-    box("Gate_Left", (5300.0, -1100.0, 0.0), (7400.0, -1000.0, gate_height))
-    box("Gate_Right", (5300.0, 1000.0, 0.0), (7400.0, 1100.0, gate_height))
-    merlons("Gate_Merlon_L", 5300.0, 7400.0, -1100.0, -1000.0, gate_height)
-    merlons("Gate_Merlon_R", 5300.0, 7400.0, 1000.0, 1100.0, gate_height)
+    box("Gate_Floor", (34000.0, -1100.0, -100.0), (36200.0, 1100.0, 0.0), flagstone)
+    box("Gate_Left", (34000.0, -1100.0, 0.0), (36100.0, -1000.0, gate_height))
+    box("Gate_Right", (34000.0, 1000.0, 0.0), (36100.0, 1100.0, gate_height))
+    merlons("Gate_Merlon_L", 34000.0, 36100.0, -1100.0, -1000.0, gate_height)
+    merlons("Gate_Merlon_R", 34000.0, 36100.0, 1000.0, 1100.0, gate_height)
+    # The front wall with the gate the road leads to, flanked by two towers.
+    wall_with_door("Keep_Gate", 33900.0, 34000.0, -1100.0, 1100.0, gate_height, 260.0, 400.0)
+    for side in (-1.0, 1.0):
+        low_y, high_y = sorted((side * 700.0, side * 1300.0))
+        box("Keep_Tower_%s" % ("L" if side < 0 else "R"), (33600.0, low_y, -400.0), (34100.0, high_y, 900.0))
+        for index, (dx, dy) in enumerate(((0.0, 0.0), (300.0, 0.0), (0.0, 1.0), (300.0, 1.0))):
+            y0 = low_y if dy == 0.0 else high_y - 140.0
+            box("Keep_Tower_%s_Merlon_%d" % ("L" if side < 0 else "R", index),
+                (33600.0 + dx, y0, 900.0), (33800.0 + dx, y0 + 140.0, 1000.0))
+    place("SM_Banner", "Keep_Banner_L", (33594.0, -1000.0, 860.0), yaw=90.0, scale=(1.5, 1.5, 1.5))
+    place("SM_Banner", "Keep_Banner_R", (33594.0, 1000.0, 860.0), yaw=90.0, scale=(1.5, 1.5, 1.5))
+    fire("Keep_Gate_Fire_L", (33700.0, -480.0, 0.0), intensity=60.0, radius=1300.0)
+    fire("Keep_Gate_Fire_R", (33700.0, 480.0, 0.0), intensity=60.0, radius=1300.0)
     # The outer wall with the great gate, shut.
-    box("Gate_End", (7400.0, -1100.0, 0.0), (7500.0, 1100.0, 760.0))
-    box("Gate_Frame_L", (7340.0, -330.0, 0.0), (7400.0, -260.0, 560.0))
-    box("Gate_Frame_R", (7340.0, 260.0, 0.0), (7400.0, 330.0, 560.0))
-    box("Gate_Frame_Top", (7340.0, -330.0, 560.0), (7400.0, 330.0, 640.0))
-    box("Gate_Door_L", (7370.0, -260.0, 0.0), (7400.0, -2.0, 560.0), wood)
-    box("Gate_Door_R", (7370.0, 2.0, 0.0), (7400.0, 260.0, 560.0), wood)
-    place("SM_Banner", "Gate_Banner_L", (7394.0, -560.0, 700.0), yaw=90.0, scale=(1.4, 1.4, 1.4))
-    place("SM_Banner", "Gate_Banner_R", (7394.0, 560.0, 700.0), yaw=90.0, scale=(1.4, 1.4, 1.4))
+    box("Gate_End", (36100.0, -1100.0, 0.0), (36200.0, 1100.0, 760.0))
+    box("Gate_Frame_L", (36040.0, -330.0, 0.0), (36100.0, -260.0, 560.0))
+    box("Gate_Frame_R", (36040.0, 260.0, 0.0), (36100.0, 330.0, 560.0))
+    box("Gate_Frame_Top", (36040.0, -330.0, 560.0), (36100.0, 330.0, 640.0))
+    box("Gate_Door_L", (36070.0, -260.0, 0.0), (36100.0, -2.0, 560.0), wood)
+    box("Gate_Door_R", (36070.0, 2.0, 0.0), (36100.0, 260.0, 560.0), wood)
+    place("SM_Banner", "Gate_Banner_L", (36094.0, -560.0, 700.0), yaw=90.0, scale=(28701.4, 1.4, 1.4))
+    place("SM_Banner", "Gate_Banner_R", (36094.0, 560.0, 700.0), yaw=90.0, scale=(28701.4, 1.4, 1.4))
 
-    fire("Gate_Fire_0", (5600.0, -820.0, 0.0), intensity=80.0, radius=1500.0)
-    fire("Gate_Fire_1", (5600.0, 820.0, 0.0), intensity=80.0, radius=1500.0)
-    fire("Gate_Fire_2", (7180.0, -700.0, 0.0), intensity=80.0, radius=1500.0, shadows=True)
-    fire("Gate_Fire_3", (7180.0, 700.0, 0.0), intensity=80.0, radius=1500.0, shadows=True)
+    fire("Gate_Fire_0", (34300.0, -820.0, 0.0), intensity=80.0, radius=1500.0)
+    fire("Gate_Fire_1", (34300.0, 820.0, 0.0), intensity=80.0, radius=1500.0)
+    fire("Gate_Fire_2", (35880.0, -700.0, 0.0), intensity=80.0, radius=1500.0, shadows=True)
+    fire("Gate_Fire_3", (35880.0, 700.0, 0.0), intensity=80.0, radius=1500.0, shadows=True)
 
     # Saint Eskil in stone, twice as tall as a man, with his back to the gate.
-    box("Statue_Plinth", (7120.0, -110.0, 0.0), (7340.0, 110.0, 150.0), stone)
+    box("Statue_Plinth", (35820.0, -110.0, 0.0), (36040.0, 110.0, 150.0), stone)
     body = unreal.load_asset("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")
     pose = unreal.load_asset("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")
     if body:
-        statue = spawn(actor_subsystem, unreal.SkeletalMeshActor, (7230.0, 0.0, 150.0), yaw=90.0, label="Statue_SaintEskil")
-        statue.set_actor_scale3d(unreal.Vector(2.2, 2.2, 2.2))
+        statue = spawn(actor_subsystem, unreal.SkeletalMeshActor, (35930.0, 0.0, 150.0), yaw=90.0, label="Statue_SaintEskil")
+        statue.set_actor_scale3d(unreal.Vector(28702.2, 2.2, 2.2))
         component = statue.skeletal_mesh_component
         component.set_skeletal_mesh_asset(body)
         for index in range(component.get_num_materials()):
@@ -844,6 +1196,7 @@ def build_shrine_level(props, materials):
             animation.set_editor_property("saved_playing", False)
             component.set_editor_property("animation_data", animation)
 
+    build_outdoors(actor_subsystem, materials, prop, box, place, fire, candles)
     add_shrine_lighting(actor_subsystem)
 
     spawn(actor_subsystem, unreal.PlayerStart, (300.0, 0.0, 110.0), yaw=0.0, label="PlayerStart")
@@ -874,10 +1227,37 @@ def build_shrine_level(props, materials):
     story_trigger(actor_subsystem, "Story_HaleGrave", (3900.0, -1000.0, 150.0), (220.0, 180.0, 200.0),
                   required_flag="met_maren", start_quest_id="r1_side_hale", event_name="find_hale_grave")
 
-    # The Warden. The checkpoint sits at the door so a death leads back here.
-    story_trigger(actor_subsystem, "Story_Osric", (5460.0, 0.0, 150.0), (80.0, 950.0, 200.0),
+    # The road. A checkpoint where it leaves the shrine, two fights on the way.
+    story_trigger(actor_subsystem, "Story_LeaveShrine", (5700.0, 0.0, 150.0), (120.0, 900.0, 300.0),
+                  required_flag="met_maren", flag_name="left_shrine", checkpoint=True)
+    for label, road_x, encounter in (("Story_Battlefield", 20800.0, "battlefield"), ("Story_Camp", 25900.0, "camp")):
+        x, y, z = region1.road_point_near_x(road_x)
+        story_trigger(actor_subsystem, label, (x, y, z + 200.0), (150.0, 1800.0, 600.0),
+                      required_flag="met_maren", spawn_encounter=encounter)
+    for label, enemy_class, (x, y) in (
+            ("Battlefield_Zealot_A", unreal.MilZealot, (23300.0, -400.0)),
+            ("Battlefield_Zealot_B", unreal.MilZealot, (23700.0, -1300.0)),
+            ("Battlefield_Footman", unreal.MilFootman, (24100.0, -800.0))):
+        enemy_spawn(actor_subsystem, label, enemy_class, (x, y, region1.height(x, y) + 30.0), "battlefield")
+    for label, enemy_class, (x, y) in (
+            ("Camp_Footman", unreal.MilFootman, (27700.0, -3100.0)),
+            ("Camp_Zealot", unreal.MilZealot, (27900.0, -2500.0))):
+        enemy_spawn(actor_subsystem, label, enemy_class, (x, y, region1.height(x, y) + 30.0), "camp")
+    x, y, z = region1.road_point_near_x(33200.0)
+    story_trigger(actor_subsystem, "Story_ReachKeep", (x, y, z + 200.0), (150.0, 1500.0, 500.0),
+                  event_name="reach_keep")
+
+    # The Warden. The checkpoint sits inside his gate so a death leads back here.
+    story_trigger(actor_subsystem, "Story_Osric", (34160.0, 0.0, 150.0), (80.0, 950.0, 200.0),
                   dialogue_id="r1_osric_intro", spawn_encounter="osric", checkpoint=True)
-    enemy_spawn(actor_subsystem, "Boss_Osric", unreal.MilWardenOsric, (6700.0, 0.0, 20.0), "osric")
+    enemy_spawn(actor_subsystem, "Boss_Osric", unreal.MilWardenOsric, (35400.0, 0.0, 20.0), "osric")
+
+    # The way the playtest bot walks.
+    for index, (x, y) in enumerate(region1.route()):
+        point = spawn(actor_subsystem, unreal.TargetPoint, (x, y, region1.height(x, y) + 100.0), label="Route_%03d" % index)
+        point.set_editor_property("tags", [unreal.Name("MilRoute"), unreal.Name("R%03d" % index)])
+
+    check_terrain_orientation()
 
     level_subsystem.save_current_level()
     report("level %s actors=%d" % (SHRINE_MAP_PATH, len(actor_subsystem.get_all_level_actors())))
@@ -974,6 +1354,11 @@ def main():
         materials.update(build_world_materials())
     except Exception as error:
         report("FAILED world materials: %r" % (error,))
+
+    try:
+        build_nature_materials(materials)
+    except Exception as error:
+        report("FAILED nature materials: %r" % (error,))
 
     props = []
     try:

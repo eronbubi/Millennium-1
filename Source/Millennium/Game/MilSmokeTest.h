@@ -31,6 +31,11 @@ public:
 
 private:
 	void DriveBot(AMilPlayerCharacter& Eskil);
+	void LoadRoute();
+
+	TArray<FVector> Route;
+	int32 RouteIndex = 0;
+	bool bRouteLoaded = false;
 	void BindNewCharacters();
 	void HandleHit(AMilCharacterBase* Victim, const FMilHitInfo& Hit, EMilHitResult Result);
 	void TakeShot(const FString& Label);

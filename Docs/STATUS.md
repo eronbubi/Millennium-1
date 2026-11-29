@@ -1,15 +1,16 @@
 # Status
 
-Stand: 2026-11-29, nach dem ersten Playtest und der Runde danach.
+Stand: 2026-11-29, nach dem zweiten Playtest.
 
 ## Kurzfassung
 
 Es gibt ein startbares Unreal-Projekt mit zwei spielbaren Leveln:
 
-- **Grabstätte** (`L_Shrine`): der Anfang von Region 1 als Steinbau mit Grabkammer,
-  Säulenhalle, Vorhof und Torhof. Eskil erwacht, geht durch das Heiligtum, kämpft im
-  Vorhof gegen drei Wachen, erinnert sich an Hale, trifft Maren, erinnert sich an Runa
-  und stellt sich Warden Osric. Alle Dialoge sind vertont.
+- **Grabstätte** (`L_Shrine`): der Anfang von Region 1. Das Heiligtum (Grabkammer,
+  Säulenhalle, Vorhof) steht auf einem Bergplateau in einem offenen Tal. Von dort führt
+  ein 320 m langer Pilgerpfad durch Fichtenwald, über ein altes Schlachtfeld und an einem
+  Pilgerlager vorbei zu Warden Osrics Festung auf einem zweiten Hügel. Berge mit Schnee
+  schließen das Tal ein. Alle Dialoge sind vertont.
 - **Arena** (`L_Graybox`): Kampf gegen Wellen von Footmen und Zealots, mit allen Echos.
   Weiterhin graue Kisten, sie dient nur zum Üben.
 
@@ -47,6 +48,28 @@ Steuerung und Kampfregeln stehen in [CONTROLS.md](CONTROLS.md).
 | 3 | Echos und Kernsysteme | Hale, Runa, Dialoge, Quests, Speichern, Maren: gebaut und getestet |
 | 4 | Vertical Slice | Läuft von Anfang bis Boss, mit Stimmen und erstem echten Look. Figuren und Animationen sind Platzhalter |
 | 5-11 | Rest | Offen |
+
+## Änderungen nach dem zweiten Playtest
+
+Rückmeldung: alles passt, nur die Map war hässlich und viel zu klein. Entscheidung des
+Nutzers: keine fremden Assets (Fab), alles selbst bauen.
+
+- **Gelände.** Ein Tal von etwa 580 x 400 m mit Hügeln, Bergen und Schnee, dazu ferne
+  Berge bis 2,5 km. Form und Höhen stehen in `Tools/world/region1.py`, das Blender und
+  Unreal gemeinsam nutzen.
+- **Pilgerpfad.** 320 m vom Hoftor zur Festung, nie steiler als 28 Grad. Unterwegs
+  Wegschreine mit Kerzen, zwei Kämpfe (Schlachtfeld: 2 Zealots und 1 Footman, Lager:
+  1 Footman und 1 Zealot) und ein Checkpoint beim Verlassen des Heiligtums.
+- **Natur.** Rund 2200 Fichten in drei Formen, tote Bäume, Felsen, knapp 3900
+  Grasbüschel. Bäume, Felsen und Gras sind Nanite-Instanzen; Bäume blockieren nur am
+  Stamm, unter den Ästen kann man durch.
+- **Orte.** Altes Schlachtfeld mit Gräberreihen, Schwertern in der Erde, Schilden und
+  Mauerresten. Pilgerlager mit Zelten, Feuer und Banner. Osrics Festung mit Torwand und
+  zwei Türmen.
+- **Quest.** Neues Ziel zwischen Maren und Osric: "Follow the pilgrim road to the
+  Warden's keep".
+- **Bot-Tests ohne Fenster.** `RunSmokeTest.ps1` rendert unsichtbar (`-RenderOffscreen`),
+  Screenshots entstehen trotzdem. Der Bot folgt einer Route aus `MilRoute`-Punkten.
 
 ## Änderungen nach dem ersten Playtest
 
@@ -140,6 +163,11 @@ sich nicht knacken, Q und E fühlten sich nutzlos an.
   deshalb passen die Steine überall zusammen
 - Requisiten aus Blender (`Tools/blender/make_shrine_kit.py`): Säule, Feuerschale,
   Sarkophag, Banner, Kerzen
+- Gelände (`Tools/blender/make_terrain.py`): ein Netz mit 2,5 m Raster im Tal und
+  gröberen Ringen nach außen, dazu eine Bodenmaske für Pfad und Waldboden. Das Material
+  mischt Gras, Erde, Fels an steilen Hängen und Schnee in der Höhe
+- Natur (`Tools/blender/make_nature.py`): Fichten, toter Baum, vier Felsen, Gras, Zelt,
+  unsichtbarer Stamm-Kollider
 - Das ganze Level entsteht aus `Tools/unreal/build_content.py` und lässt sich jederzeit
   neu erzeugen
 
@@ -156,8 +184,23 @@ sich nicht knacken, Q und E fühlten sich nutzlos an.
 | `.\Tools\RunUnrealPython.ps1 Tools\unreal\build_content.py` | Materialien, Import, beide Level neu erzeugen |
 | `blender --background --python Tools/blender/make_textures.py` | Texturen neu berechnen |
 | `blender --background --python Tools/blender/make_shrine_kit.py` | Requisiten neu bauen |
+| `blender --background --python Tools/blender/make_terrain.py` | Gelände und Bodenmaske neu bauen |
+| `blender --background --python Tools/blender/make_nature.py` | Bäume, Felsen, Gras, Zelt neu bauen |
 
 ## Wie geprüft wurde
+
+Nach dem Umbau zur großen Map:
+
+- 22 automatische Tests, alle grün.
+- Gelände-Höhen per Strahl im Level gegen `region1.py` geprüft: Abweichung 0 cm.
+- Bot-Läufe auf der neuen Grabstätte, je bis 220 Sekunden: zweimal komplett durch,
+  alle 9 Gegner inklusive Osric besiegt, Quest abgeschlossen (75 und 23 Leben übrig).
+  Einmal an den Wachen im Vorhof gestorben. Zwei frühere Läufe deckten Fehler auf, die
+  behoben sind: eine Ruinenmauer quer über dem Pfad und ein 8 m hoher Absatz vor dem
+  Festungstor.
+- Screenshots angesehen: Waldpfad, Schlachtfeld, Kampf, Festung, Berge.
+
+Vorher, nach dem ersten Playtest:
 
 - 22 automatische Tests, alle grün. Neu: schwerer Schlag bricht Deckung, Hales Stoß
   bricht Deckung, Runa heilt sofort und wird bei vollem Leben nicht verbraucht.
@@ -183,7 +226,8 @@ sich nicht knacken, Q und E fühlten sich nutzlos an.
 - **Maus und Gamepad.** Die Mausrichtung (hoch/runter) ist weiter unbestätigt.
 - **Rückkehr zum Checkpoint** im laufenden Spiel.
 - **Nebenquest an Hales Grab.** Der Auslöser steht im Level, der Bot läuft nicht hin.
-- **Performance.** Nicht gemessen. Die Grabstätte hat jetzt 19 Lichter und Dunst.
+- **Performance.** Nicht gemessen. Die Grabstätte hat jetzt rund 6400 Instanzen
+  (Bäume, Felsen, Gras), 25 Lichter, Dunst und ein Gelände mit 110.000 Dreiecken.
 - **Fertiges Spiel als Paket.** Bisher läuft alles über die Engine-Installation.
 
 ## Bekannte Schwächen
@@ -194,7 +238,10 @@ sich nicht knacken, Q und E fühlten sich nutzlos an.
 - Die Mauern sind sauber und gleichmäßig. Für den realistischen Stil fehlen Schäden,
   Moos, Schutt und gescannte Oberflächen.
 - Die Statue von Saint Eskil ist ein Mannequin aus Stein.
-- Gegner und Maren laufen gerade Linien ohne Wegfindung.
+- Gegner und Maren laufen gerade Linien ohne Wegfindung. Wer abseits des Pfads in den
+  Wald läuft, verliert Maren; sie springt nach, wenn der Abstand über 35 m wächst.
+- Bäume und Felsen sind einfache Formen, keine Fotoscans. Das Heiligtum hat flache
+  Dächer, die von außen wie Kisten wirken.
 - Beim Anvisieren läuft Eskil seitwärts mit der Vorwärts-Animation.
 - Die Pilger im Heiligtum sind nur als Stimmen da, nicht als Figuren.
 - Die Upgrade-Wahl an Hales Grab ist noch nicht gebaut.
