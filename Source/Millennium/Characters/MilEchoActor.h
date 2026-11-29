@@ -74,7 +74,7 @@ public:
 	void InitPulse(float Radius, float Duration, const FLinearColor& Color, float LightIntensity);
 
 	/** Spawns a pulse at Location. Returns null in worlds that cannot spawn. */
-	static AMilEchoPulse* Spawn(UWorld* World, const FVector& Location, float Radius, float Duration, const FLinearColor& Color, float LightIntensity = 6000.f);
+	static AMilEchoPulse* Spawn(UWorld* World, const FVector& Location, float Radius, float Duration, const FLinearColor& Color, float LightIntensity = 250.f);
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Echo")
@@ -86,5 +86,5 @@ private:
 	float TargetRadius = 300.f;
 	float TotalTime = 0.4f;
 	float Age = 0.f;
-	float StartIntensity = 6000.f;
+	float StartIntensity = 250.f;
 };

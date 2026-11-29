@@ -160,6 +160,18 @@ void AMilPlayerCharacter::Tick(float DeltaSeconds)
 		CameraBoom->SocketOffset = BaseCameraOffset;
 	}
 
+	// A wall right behind Eskil pushes the camera into him. Hide his body then,
+	// instead of showing it from the inside.
+	const FVector Chest = GetActorLocation() + FVector(0.f, 0.f, 50.f);
+	const bool bCameraInside = FVector::DistSquared(FollowCamera->GetComponentLocation(), Chest) < FMath::Square(CameraHideDistance);
+	if (bCameraInside != bBodyHiddenFromCamera)
+	{
+		bBodyHiddenFromCamera = bCameraInside;
+		GetMesh()->SetOwnerNoSee(bCameraInside);
+		RightHandItem->SetOwnerNoSee(bCameraInside);
+		LeftHandItem->SetOwnerNoSee(bCameraInside);
+	}
+
 	if (IsDead())
 	{
 		return;

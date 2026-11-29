@@ -32,6 +32,8 @@ AMilCharacterBase::AMilCharacterBase()
 	Attributes = CreateDefaultSubobject<UMilAttributeSet>(TEXT("Attributes"));
 
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
+	// Fighters must not push the camera around when they step behind Eskil.
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = false;
@@ -430,6 +432,7 @@ void AMilCharacterBase::FreezeDeathPose()
 	{
 		// Ragdoll: the body falls and stays where it lands.
 		Body->SetCollisionProfileName(TEXT("Ragdoll"));
+		Body->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 		Body->SetAllBodiesSimulatePhysics(true);
 		Body->WakeAllRigidBodies();
 	}

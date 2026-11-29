@@ -1,20 +1,20 @@
 # Status
 
-Stand: 2026-11-29, nach der ersten Bau-Nacht.
+Stand: 2026-11-29, nach dem ersten Playtest und der Runde danach.
 
 ## Kurzfassung
 
-Es gibt ein startbares Unreal-Projekt mit zwei spielbaren Graybox-Leveln:
+Es gibt ein startbares Unreal-Projekt mit zwei spielbaren Leveln:
 
-- **Grabstätte** (`L_Shrine`): das Gerüst des Vertical Slice. Eskil erwacht in der
-  Grabkammer, geht durch das Heiligtum, kämpft im Vorhof gegen drei Wachen, erinnert
-  sich an Hale, trifft Maren, erinnert sich an Runa und steht am Ende Warden Osric
-  gegenüber. Alle Szenen laufen mit Untertiteln und Quest-Zielen ab.
+- **Grabstätte** (`L_Shrine`): der Anfang von Region 1 als Steinbau mit Grabkammer,
+  Säulenhalle, Vorhof und Torhof. Eskil erwacht, geht durch das Heiligtum, kämpft im
+  Vorhof gegen drei Wachen, erinnert sich an Hale, trifft Maren, erinnert sich an Runa
+  und stellt sich Warden Osric. Alle Dialoge sind vertont.
 - **Arena** (`L_Graybox`): Kampf gegen Wellen von Footmen und Zealots, mit allen Echos.
+  Weiterhin graue Kisten, sie dient nur zum Üben.
 
-Das ist das Fundament, kein fertiges Spiel. Überall, wo es um Aussehen geht, stehen
-Platzhalter: die Figuren sind Unreals Standard-Mannequins, die Schläge sind Faust- und
-Tritt-Animationen, die Level sind graue Kisten.
+Das ist das Fundament, kein fertiges Spiel. Die Figuren sind Unreals Standard-Mannequins,
+die Schläge sind Faust- und Tritt-Animationen.
 
 ## Spielen
 
@@ -36,34 +36,59 @@ Oder im Terminal:
 Falls PowerShell das Skript wegen der Ausführungsrichtlinie ablehnt, die
 `.bat`-Dateien nehmen. Beenden mit Alt+F4.
 
-Steuerung steht in [CONTROLS.md](CONTROLS.md).
+Steuerung und Kampfregeln stehen in [CONTROLS.md](CONTROLS.md).
 
 ## Meilensteine
 
 | Nr. | Meilenstein | Stand |
 | --- | --- | --- |
-| 1 | Setup | Fertig. Grabstein, Schwert und Schild aus Blender stehen im Unreal-Level |
-| 2 | Graybox-Kampf | Gebaut und automatisch getestet. Ob er sich gut anfühlt, muss ein Mensch spielen |
+| 1 | Setup | Fertig |
+| 2 | Graybox-Kampf | Gebaut, getestet, nach dem ersten Playtest überarbeitet |
 | 3 | Echos und Kernsysteme | Hale, Runa, Dialoge, Quests, Speichern, Maren: gebaut und getestet |
-| 4 | Vertical Slice | Gerüst steht als Graybox und läuft von Anfang bis Boss. Finaler Look fehlt komplett |
+| 4 | Vertical Slice | Läuft von Anfang bis Boss, mit Stimmen und erstem echten Look. Figuren und Animationen sind Platzhalter |
 | 5-11 | Rest | Offen |
+
+## Änderungen nach dem ersten Playtest
+
+Rückmeldung: Stimmen sollen her, die Map sah nach nichts aus, Schilde der Gegner ließen
+sich nicht knacken, Q und E fühlten sich nutzlos an.
+
+- **Stimmen.** Alle 36 Dialogzeilen sind mit Qwen3-TTS eingesprochen, zusammen knapp
+  zwei Minuten. Jede Figur hat eine eigene Stimme. Der Untertitel bleibt so lange
+  stehen, wie die Aufnahme dauert.
+- **Map.** Die Grabstätte ist kein Graybox mehr: Mauerwerk, Steinplatten, Erdboden,
+  Decken, Säulen, Feuerschalen mit flackerndem Licht, Kerzen, Banner, Zinnen, Gräber,
+  ein Tor und eine Statue von Saint Eskil. Abendsonne, Dunst, Wolken.
+- **Schilde.** Der schwere Schlag (F) bricht jede Deckung. Gegner zeigen ihre Deckung
+  mit einem Balken und dem Wort `GUARD`; `BLOCKED` und `GUARD BROKEN` erscheinen am
+  Gegner. Ein Hinweis erklärt die Regel, wenn der erste Schlag abprallt.
+- **Hale (Q)** ist jetzt ein Schild-Stoß: Gegner vor Eskil werden zurückgeworfen,
+  taumeln und verlieren ihre Deckung.
+- **Runa (E)** heilt 25 Leben sofort und 35 über vier Sekunden. Vorher waren es 45 über
+  sechs Sekunden, das war kaum zu sehen.
+- **Kamera.** Gegner und Leichen schieben die Kamera nicht mehr in Eskil hinein. Steht
+  eine Wand direkt hinter ihm, wird sein Körper ausgeblendet.
+- **Boss.** Warden Osric lässt seine Begrüßung ausreden, solange man ihn nicht angreift.
 
 ## Was gebaut ist
 
 ### Kampf
 
 - Eskil: Third-Person-Kamera, Bewegung, Anvisieren, Eingabe-Puffer
-- Leichte Kombo aus drei Schlägen, schwerer Schlag, Ausweichen mit kurzer
-  Unverwundbarkeit, Blocken gegen Ausdauer, Deckungsbruch
+- Leichte Kombo aus drei Schlägen, schwerer Schlag (bricht Deckungen), Ausweichen mit
+  kurzer Unverwundbarkeit, Blocken gegen Ausdauer, Deckungsbruch
 - Werte: Leben, Ausdauer, Haltung. Gebrochene Haltung lässt taumeln
-- Treffer-Feedback: kurzer Stillstand, Kamera-Wackeln, Rückstoß
+- Treffer-Feedback: kurzer Stillstand, Kamera-Wackeln, Rückstoß, Worte am Gegner
+- Hinweise im Bild, die eine Regel erklären, wenn sie zum ersten Mal wichtig wird
 - Tod als Ragdoll
 
 ### Echos
 
-- Hale: Geister-Schild für eine Sekunde, perfekter Block in der ersten Viertelsekunde
-  lässt den Angreifer lange taumeln. Abklingzeit 6 Sekunden
-- Runa: 45 Leben über 6 Sekunden. Abklingzeit 20 Sekunden
+- Hale: Schild-Stoß mit 3,4 Metern Reichweite, 1,6 Sekunden Taumeln, bricht Deckungen.
+  Danach 1,2 Sekunden Schild nach vorne mit perfektem Block in der ersten
+  Viertelsekunde. Abklingzeit 8 Sekunden
+- Runa: 25 Leben sofort, 35 über 4 Sekunden. Abklingzeit 20 Sekunden. Nicht bei vollem
+  Leben
 - Schuld-Zähler zählt jeden Echo-Einsatz unsichtbar mit, wird gespeichert und
   vergisst auch nach einem Tod nichts
 - Echos sind erst nutzbar, wenn Eskil sich erinnert hat: Hale nach den Wachen,
@@ -73,103 +98,123 @@ Steuerung steht in [CONTROLS.md](CONTROLS.md).
 
 - Footman mit Schwert und Schild: nähert sich, umkreist, greift mit zwei Schlägen
   oder schwerem Hieb an, blockt gelegentlich
-- Pilgrim Zealot ohne Waffe: wenig Leben, schnell, schwache Schläge, blockt nie.
-  Ein schwerer Schlag von Eskil reicht
+- Pilgrim Zealot ohne Waffe: wenig Leben, schnell, schwache Schläge, blockt nie
 - Warden Osric, Boss: dreimal so viel Leben wie ein Footman, Dreier-Kombos, weiter
-  Hieb, blockt oft. Eigener Lebensbalken oben in der Mitte
+  Hieb, blockt oft, erholt sich schneller vom Taumeln. Eigener Lebensbalken oben
 - Kampf-Regie: in den ersten Begegnungen greift immer nur ein Gegner gleichzeitig an
 
 ### Story-Systeme
 
-- Dialoge als Untertitel mit Sprechername, zeitgesteuert
+- Dialoge als Untertitel mit Stimme
 - Quests mit Zielen, die über Ereignisse fortschreiten (Gegner besiegt, Ort betreten)
-- Quest-Anzeige oben rechts
 - Story-Auslöser im Level: starten Dialoge und Quests, lassen Gegner erscheinen,
-  schalten Echos frei, holen Maren dazu. Sie warten, bis ihre Bedingung erfüllt ist
-- Checkpoints: nach Eskils Tod geht es am letzten Checkpoint weiter, mit dem
-  Story-Stand von dort. Vor Warden Osric liegt einer
+  schalten Echos frei, holen Maren dazu
+- Checkpoints: nach Eskils Tod geht es am letzten Checkpoint weiter. Vor Warden Osric
+  liegt einer
 - Speichern und Laden: Schuld-Zähler, Echos, Quests, Story-Marker, Checkpoint
 - Alle Texte liegen als JSON in `Content/Data` und sind dort lesbar und änderbar
-- Drehbuch des Vertical Slice (neun Szenen von Region 1) ist geschrieben
+
+### Stimmen
+
+- Erzeugt mit Qwen3-TTS, Modell `Qwen3-TTS-12Hz-0.6B-CustomVoice`, lokal auf der
+  Grafikkarte. Lizenz Apache 2.0, die Aufnahmen liegen im Repository
+- Besetzung in `Tools/voice/cast.json`: Eskil = Ryan, Hale = Uncle_Fu, Warden Osric =
+  Eric, Footman = Aiden, Pilgrim = Dylan, Maren = Serena, Runa = Vivian
+- Das Modell kennt neun feste Stimmen. Nur Ryan und Aiden sind englische
+  Muttersprachler-Stimmen, die anderen sprechen Englisch mit eigener Färbung
+- Text ändern, Stimme neu erzeugen: Zeile in `Content/Data/Dialogue` ändern,
+  `.\Tools\GenerateVoices.ps1` ausführen, dann
+  `.\Tools\RunUnrealPython.ps1 Tools\unreal\import_voices.py`. Nur geänderte Zeilen
+  werden neu gesprochen
 
 ### Maren
 
 - Folgt Eskil, bleibt im Kampf auf der vom Gegner abgewandten Seite, kämpft nie
 - Gegner ignorieren sie, niemand wird von ihr blockiert
-- In der Grabstätte kommt sie im Vorhof dazu und bleibt dann
+
+### Level-Bau
+
+- Texturen für Mauerwerk, Steinplatten, Erdboden und Holz werden berechnet
+  (`Tools/blender/make_textures.py`), kacheln ohne Naht und liegen in `Art/Textures`
+- Wände und Böden sind gestreckte Quader. Das Material legt die Textur im Raum aus,
+  deshalb passen die Steine überall zusammen
+- Requisiten aus Blender (`Tools/blender/make_shrine_kit.py`): Säule, Feuerschale,
+  Sarkophag, Banner, Kerzen
+- Das ganze Level entsteht aus `Tools/unreal/build_content.py` und lässt sich jederzeit
+  neu erzeugen
 
 ### Werkzeuge
 
 | Befehl | Zweck |
 | --- | --- |
-| `.\Tools\Play.ps1` | Spiel starten, ohne Editor |
+| `Play.bat`, `PlayArena.bat` | Spiel starten per Doppelklick |
 | `.\Tools\Build.ps1` | Code kompilieren |
-| `.\Tools\RunTests.ps1` | 20 automatische Tests, ohne Fenster |
+| `.\Tools\RunTests.ps1` | 22 automatische Tests, ohne Fenster |
 | `.\Tools\RunSmokeTest.ps1` | Spiel starten, Bot kämpft, Screenshots nach `Tools/_out/smoke` |
+| `.\Tools\GenerateVoices.ps1` | Dialogzeilen einsprechen |
+| `.\Tools\RunUnrealPython.ps1 Tools\unreal\import_voices.py` | Aufnahmen ins Spiel holen |
 | `.\Tools\RunUnrealPython.ps1 Tools\unreal\build_content.py` | Materialien, Import, beide Level neu erzeugen |
-| `blender --background --python Tools/blender/make_weapons.py` | Schwert und Schild neu bauen |
+| `blender --background --python Tools/blender/make_textures.py` | Texturen neu berechnen |
+| `blender --background --python Tools/blender/make_shrine_kit.py` | Requisiten neu bauen |
 
 ## Wie geprüft wurde
 
-- 20 automatische Tests: Schaden, Tod, Block, Deckungsbruch, Ausweichen, Haltung,
-  Kombo, Ausdauer, beide Echos, Echo-Sperre, Angriffs-Regie, Footman-KI, Zealot-KI,
-  Begleiterin, Story-Daten, Quests, Speichern, Checkpoint, Dialog-Ablauf. Alle grün.
-- Bot-Spieltest im echten Spiel mit Grafik: ein Bot spielt Eskil über dieselben
-  Eingaben wie ein Mensch.
-  - Grabstätte: in 46 Sekunden von der Grabkammer bis zu Warden Osric. Drei Wachen
-    besiegt, Hale und Runa freigeschaltet, Maren getroffen, alle Quest-Ziele bis
-    "Defeat Warden Osric" erreicht. Osric hat den Bot dann besiegt.
-  - Arena mit zwei Footmen und zwei Zealots pro Welle, zwei Läufe: einmal 30 Sekunden
-    überlebt mit 16 Leben und 5 Gegner besiegt, einmal nach 17 Sekunden gefallen.
-- Screenshots aus dem Spiel angesehen: Figuren, Waffen in den Händen, Geister,
-  Untertitel, Quest-Anzeige, Boss-Balken.
+- 22 automatische Tests, alle grün. Neu: schwerer Schlag bricht Deckung, Hales Stoß
+  bricht Deckung, Runa heilt sofort und wird bei vollem Leben nicht verbraucht.
+- Bot-Spieltest im echten Spiel mit Grafik, nach dem Umbau:
+  - Grabstätte, fünf Läufe von bis zu 60 Sekunden: dreimal komplett durchgespielt
+    inklusive Sieg über Warden Osric und abgeschlossener Quest (81, 44 und 72 Leben
+    übrig), einmal nach 27 Sekunden im Vorhof an den Wachen gestorben, einmal nach
+    33 Sekunden an Osric.
+  - Arena, ein Lauf: 35 Sekunden überlebt, 8 Gegner besiegt, dritte Welle, 56 Leben.
+- Stimmen: jede Aufnahme wird auf Länge und Lautstärke geprüft. Drei Zeilen waren beim
+  ersten Versuch auffällig langsam und wurden neu erzeugt. 36 von 36 sind im Spiel.
+- Screenshots aus dem Spiel angesehen: Grabkammer, Halle, Vorhof, Torhof, Kampf gegen
+  Osric, Hinweise, Echo-Anzeige.
 
 ## Was nicht geprüft ist
 
-- **Spielgefühl.** Kein Mensch hat bisher gespielt. Steuerung, Kamera, Timing und
-  Schwierigkeit sind nach Messwerten und Bot-Läufen eingestellt, nicht nach Gefühl.
-- **Maus und Gamepad.** Die Eingabe ist im Code angelegt, wurde aber nur über den Bot
-  ausgelöst, nicht über echte Tasten. Auch die Mausrichtung (hoch/runter) ist ungeprüft.
-- **Sieg über Warden Osric.** Der Bot ist an ihm gestorben. Dass die Quest nach seinem
-  Tod abschließt, ist nur über die Quest-Tests abgedeckt, nicht im Level gesehen.
-- **Rückkehr zum Checkpoint.** Die Logik ist getestet, der Ablauf im laufenden Spiel
-  (sterben, neu laden, am Checkpoint stehen) wurde nicht beobachtet.
+- **Wie die Stimmen klingen.** Kein Mensch hat sie im Spiel gehört. Geprüft ist nur,
+  dass jede Datei Sprache in passender Länge enthält, nicht Aussprache, Betonung oder
+  ob die Stimme zur Figur passt.
+- **Spielgefühl.** Der Umbau von Schild, Hale und Runa ist nach Regeln und Bot-Läufen
+  eingestellt, nicht nach Gefühl. Der Bot gewinnt gegen Osric jetzt meistens; gut
+  möglich, dass der Schild-Stoß zu stark ist.
+- **Maus und Gamepad.** Die Mausrichtung (hoch/runter) ist weiter unbestätigt.
+- **Rückkehr zum Checkpoint** im laufenden Spiel.
 - **Nebenquest an Hales Grab.** Der Auslöser steht im Level, der Bot läuft nicht hin.
-- **Performance.** Nicht gemessen.
+- **Performance.** Nicht gemessen. Die Grabstätte hat jetzt 19 Lichter und Dunst.
 - **Fertiges Spiel als Paket.** Bisher läuft alles über die Engine-Installation.
-
-Der Start über `Play.bat` ist geprüft: Fenster öffnet sich, die Grabstätte lädt mit
-dem Story-Spielmodus.
 
 ## Bekannte Schwächen
 
 - Animationen passen nicht zum Schwert: es sind Faustschläge und ein Tritt.
-- Blocken hat keine Animation, nur einen Stahl-Balken vor der Brust als Markierung.
-- Gegner und Maren laufen gerade Linien ohne Wegfindung. Reicht für offene Flächen,
-  nicht für Level mit Hindernissen.
+- Blocken hat keine Animation. Dass ein Gegner blockt, zeigt nur die Anzeige über ihm.
+- Die Flammen sind leuchtende Kegel, kein echtes Feuer.
+- Die Mauern sind sauber und gleichmäßig. Für den realistischen Stil fehlen Schäden,
+  Moos, Schutt und gescannte Oberflächen.
+- Die Statue von Saint Eskil ist ein Mannequin aus Stein.
+- Gegner und Maren laufen gerade Linien ohne Wegfindung.
 - Beim Anvisieren läuft Eskil seitwärts mit der Vorwärts-Animation.
-- Warden Osric greift schon an, während sein Begrüßungstext noch läuft.
-- Die Pilger im Heiligtum sind nur als Stimmen im Untertitel da, nicht als Figuren.
-- Die Upgrade-Wahl an Hales Grab ist noch nicht gebaut, die Nebenquest endet am Grab.
-- Kein Ton.
-- Die Balance ist ein erster Wurf. In der Arena fiel Eskil in acht Bot-Läufen von je
-  30 Sekunden dreimal und überlebte fünfmal. Der Bot spielt schlechter als ein Mensch,
-  das sagt also wenig über die echte Härte.
+- Die Pilger im Heiligtum sind nur als Stimmen da, nicht als Figuren.
+- Die Upgrade-Wahl an Hales Grab ist noch nicht gebaut.
+- Außer den Stimmen gibt es keinen Ton: keine Schläge, keine Schritte, keine Musik.
 
 ## Was als Nächstes kommt
 
-1. Du spielst beide Level und sagst, was sich falsch anfühlt.
+1. Du spielst die Grabstätte noch einmal und sagst, ob Stimmen, Map, Schild und Echos
+   jetzt passen.
 2. Schwert-Animationen besorgen (siehe unten), dann Kampf darauf umstellen.
-3. Archer als Fernkämpfer.
-4. Upgrade-Wahl für die Echos.
-5. Eskil und Maren als MetaHumans.
-6. Die Grabstätte vom Graybox zum finalen Look.
+3. Geräusche für Schläge, Treffer und Schritte.
+4. Archer als Fernkämpfer.
+5. Upgrade-Wahl für die Echos.
+6. Eskil und Maren als MetaHumans.
 
 ## Was du tun musst
 
 Diese Schritte kann nur ein Mensch mit Account erledigen:
 
-1. **Spielen.** `.\Tools\Play.ps1` ausführen. Steuerung steht in [CONTROLS.md](CONTROLS.md).
+1. **Spielen.** `Play.bat` doppelklicken. Steuerung steht in [CONTROLS.md](CONTROLS.md).
 2. **Schwert-Animationen holen.** Im Epic Games Launcher unter Fab nach kostenlosen
    Schwert- und Schild-Animationen für den UE5-Mannequin suchen und zum Projekt
    hinzufügen. Alternativ Mixamo (kostenloser Adobe-Account).
@@ -179,5 +224,7 @@ Diese Schritte kann nur ein Mensch mit Account erledigen:
 
 - Das Repository ist öffentlich. Inhalte von Epic liegen deshalb nicht darin.
   Nach dem Klonen einmal `.\Tools\Setup-EpicContent.ps1` ausführen.
+- Die Stimmen brauchen zum Neu-Erzeugen eine lokale Qwen3-TTS-Installation. Ihre Pfade
+  stehen in `Tools/voice/local.json`, die Datei gehört nicht zum Repository.
 - Git-Commits tragen als Absender die GitHub-Adresse ohne echte E-Mail.
 - Der Rechner hat 16 GB RAM. Unreal und Blender nicht gleichzeitig offen lassen.

@@ -109,7 +109,7 @@ void UMilAbility_EchoHale::PerformEcho(AMilCharacterBase* Character)
 	}
 
 	const FVector Ground = Character->GetActorLocation() + Character->GetActorForwardVector() * 110.f - FVector(0.f, 0.f, 90.f);
-	AMilEchoPulse::Spawn(Character->GetWorld(), Ground, BashRange, 0.38f, FLinearColor(0.55f, 0.75f, 1.f), 9000.f);
+	AMilEchoPulse::Spawn(Character->GetWorld(), Ground, BashRange, 0.38f, FLinearColor(0.55f, 0.75f, 1.f), 320.f);
 	if (AMilPlayerCharacter* Player = Cast<AMilPlayerCharacter>(Character))
 	{
 		Player->AddCameraShake(6.f);
@@ -228,7 +228,7 @@ void UMilAbility_EchoRuna::PerformEcho(AMilCharacterBase* Character)
 	SpawnEcho(Character, FVector(0.f, 85.f, 0.f), -90.f, false, 1.8f);
 
 	const FVector Ground = Character->GetActorLocation() - FVector(0.f, 0.f, 90.f);
-	AMilEchoPulse::Spawn(Character->GetWorld(), Ground, 170.f, 0.6f, FLinearColor(0.55f, 1.f, 0.62f), 7000.f);
+	AMilEchoPulse::Spawn(Character->GetWorld(), Ground, 170.f, 0.6f, FLinearColor(0.55f, 1.f, 0.62f), 220.f);
 
 	if (UMilFeedback* Feedback = UMilFeedback::Get(Character))
 	{

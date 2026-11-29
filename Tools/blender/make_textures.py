@@ -140,7 +140,7 @@ def stone_blocks(seed, tile_cm, rows, columns, offsets, joint_cm, bevel_cm, ston
 
     base = mix(color_field(stone), color_field(stone_alt), block_tint[..., None])
     base *= (block_shade * (0.86 + coarse * 0.28))[..., None]
-    base *= (1.0 - pits * 0.22)[..., None]
+    base *= (1.0 - pits * 0.12)[..., None]
     base = mix(color_field(joint) * (0.8 + fine[..., None] * 0.4), base, face[..., None])
 
     occlusion = occlusion_from_height(height, 1.6)
@@ -157,14 +157,14 @@ def ground(seed, tile_cm):
     coarse = fbm(rng, 3, 3, 6)
     patches = smoothstep(0.50, 0.66, fbm(rng, 5, 5, 4))
     fine = fbm(rng, 64, 64, 3)
-    stones = smoothstep(0.70, 0.80, fbm(rng, 40, 40, 2))
+    stones = smoothstep(0.76, 0.84, fbm(rng, 56, 56, 2))
 
     height = np.clip(coarse * 0.45 + fine * 0.2 + stones * 0.35 + patches * 0.1, 0.0, 1.0)
 
     earth = mix(color_field((0.23, 0.18, 0.13)), color_field((0.34, 0.28, 0.20)), coarse[..., None])
     grass = mix(color_field((0.24, 0.26, 0.12)), color_field((0.38, 0.36, 0.18)), fine[..., None])
     base = mix(earth, grass, (patches * 0.85)[..., None])
-    base = mix(base, color_field((0.46, 0.44, 0.40)), (stones * 0.8)[..., None])
+    base = mix(base, color_field((0.31, 0.29, 0.26)), (stones * 0.6)[..., None])
 
     occlusion = occlusion_from_height(height, 1.2)
     base *= (0.8 + 0.2 * occlusion)[..., None]
@@ -232,8 +232,8 @@ def main():
     # Wall: courses of 50 cm, blocks one metre long, every other course shifted.
     write_set("Masonry", stone_blocks(
         seed=11, tile_cm=400.0, rows=8, columns=[4] * 8, offsets=[0.0, 0.5] * 4,
-        joint_cm=2.2, bevel_cm=2.4, stone=(0.36, 0.34, 0.31), stone_alt=(0.44, 0.41, 0.36),
-        joint=(0.15, 0.14, 0.13), depth_cm=2.2))
+        joint_cm=1.5, bevel_cm=2.6, stone=(0.34, 0.33, 0.31), stone_alt=(0.41, 0.39, 0.35),
+        joint=(0.21, 0.20, 0.18), depth_cm=2.0))
 
     # Floor: slabs of 100 cm depth in rows of three and four.
     write_set("Flagstone", stone_blocks(

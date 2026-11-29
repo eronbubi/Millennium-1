@@ -27,6 +27,10 @@ namespace MilAssets
 
 	inline const TCHAR* const ShapeCube = TEXT("/Engine/BasicShapes/Cube.Cube");
 	inline const TCHAR* const ShapeCylinder = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+	inline const TCHAR* const ShapeCone = TEXT("/Engine/BasicShapes/Cone.Cone");
+
+	inline const TCHAR* const BrazierMesh = TEXT("/Game/Millennium/Props/SM_Brazier.SM_Brazier");
+	inline const TCHAR* const FlameMaterial = TEXT("/Game/Millennium/Materials/M_Flame.M_Flame");
 
 	/** Translucent material of the echoes. Created by Tools/unreal/build_content.py. */
 	inline const TCHAR* const EchoMaterial = TEXT("/Game/Millennium/Materials/M_Echo.M_Echo");

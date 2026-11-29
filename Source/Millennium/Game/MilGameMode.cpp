@@ -65,6 +65,9 @@ void AMilGameMode::StartPlay()
 {
 	Super::StartPlay();
 
+	// The engine's own status lines ("Preparing Textures ...") do not belong on the player's screen.
+	GAreScreenMessagesEnabled = false;
+
 	UMilRunState* RunState = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMilRunState>() : nullptr;
 	AMilCharacterBase* Player = Cast<AMilCharacterBase>(UGameplayStatics::GetPlayerPawn(this, 0));
 

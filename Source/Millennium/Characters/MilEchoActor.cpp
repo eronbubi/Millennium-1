@@ -42,7 +42,8 @@ AMilEchoActor::AMilEchoActor()
 	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
 	Glow->SetupAttachment(Root);
 	Glow->SetRelativeLocation(FVector(20.f, 0.f, 30.f));
-	Glow->SetIntensity(900.f);
+	Glow->SetIntensityUnits(ELightUnits::Candelas);
+	Glow->SetIntensity(35.f);
 	Glow->SetAttenuationRadius(420.f);
 	Glow->SetLightColor(FLinearColor(0.55f, 0.75f, 1.f));
 	Glow->SetCastShadows(false);
@@ -130,6 +131,7 @@ AMilEchoPulse::AMilEchoPulse()
 	Flash = CreateDefaultSubobject<UPointLightComponent>(TEXT("Flash"));
 	Flash->SetupAttachment(Root);
 	Flash->SetRelativeLocation(FVector(0.f, 0.f, 90.f));
+	Flash->SetIntensityUnits(ELightUnits::Candelas);
 	Flash->SetAttenuationRadius(900.f);
 	Flash->SetCastShadows(false);
 }

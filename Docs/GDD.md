@@ -13,7 +13,7 @@ Spieltexte und Namen sind Englisch, das Dokument selbst ist Deutsch.
 | Spielzeit | 8-10 Stunden |
 | Plattform | PC (Steam oder itch.io, Entscheidung am Ende) |
 | Sprache | Nur Englisch |
-| Vertonung | Echte Sprecher gewünscht, Entscheidung am Ende. Bis dahin Untertitel |
+| Vertonung | Stimmen aus Qwen3-TTS (KI, lokal erzeugt, Apache-2.0-Lizenz), entschieden am 2026-11-29. Echte Sprecher bleiben für später offen |
 | Schwierigkeit | Hart, nicht einstellbar |
 | Budget | 0 Euro während der Entwicklung |
 | Engine | Unreal Engine 5.8, C++ |
@@ -94,8 +94,8 @@ Kein Mana, nur Abklingzeiten. Die Erinnerung an einen Namen schaltet das Echo fr
 
 | Echo | Region | Fähigkeit |
 | --- | --- | --- |
-| Hale, the Shieldbearer | 1 | Geister-Schild blockt Frontalangriffe. Perfektes Timing kontert |
-| Runa, the Field Medic | 1 | Heilt über Zeit |
+| Hale, the Shieldbearer | 1 | Schild-Stoß: wirft Gegner vor Eskil zurück, lässt sie taumeln und bricht ihre Deckung. Danach blockt der Schild kurz Frontalangriffe, perfektes Timing kontert |
+| Runa, the Field Medic | 1 | Heilt einen Teil sofort, den Rest über Zeit |
 | Brann, the Spearman | 2 | Speerstoß in Linie, schließt Distanz |
 | Signe, the Archer | 2 | Pfeilregen auf ein Zielgebiet |
 | Ivar, the Rider | 3 | Geister-Reiter prescht durch Gegnerreihe, wirft um |
@@ -165,7 +165,7 @@ Ablauf pro Meilenstein: bauen, spielen, Feedback, nachbessern.
 | 6 | Region 1 komplett | |
 | 7 | Regionen 2 bis 5 | Eine nach der anderen |
 | 8 | Cutscenes, Ende, Cliffhanger | Dialoge final |
-| 9 | Audio | Entscheidung Sprecher, Musik |
+| 9 | Audio | Musik, Geräusche. Stimmen laufen seit Meilenstein 4 mit (Qwen3-TTS) |
 | 10 | Polish | Balancing, Performance, Tests mit fremden Spielern |
 | 11 | Release | Steam oder itch.io |
 
@@ -187,4 +187,5 @@ Der aktuelle Stand steht in [STATUS.md](STATUS.md).
 - Hardware: 16 GB RAM und 8 GB VRAM sind für realistische Grafik knapp.
 - Scope: 8-10 Stunden sind groß. Der Entscheidungspunkt nach dem Vertical Slice fängt das ab.
 - Eintönigkeit: nur menschliche Gegner.
-- Musik und Stimmen bei 0 Euro Budget.
+- Musik bei 0 Euro Budget. Stimmen sind über Qwen3-TTS gelöst; ob sie gut genug
+  klingen, entscheidet das Ohr, nicht ein Test.

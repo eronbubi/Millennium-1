@@ -106,6 +106,12 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Camera")
 	TObjectPtr<UCameraComponent> FollowCamera;
 
+	/** Closer than this to Eskil's chest, the camera no longer shows his body. */
+	UPROPERTY(EditAnywhere, Category = "Camera")
+	float CameraHideDistance = 85.f;
+
+	bool bBodyHiddenFromCamera = false;
+
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> MappingContext;
 

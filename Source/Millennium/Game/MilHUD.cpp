@@ -128,7 +128,7 @@ void AMilHUD::DrawHUD()
 			const float Alpha = FMath::Clamp(static_cast<float>(RealNow - Entry.StartTime) / UMilFeedback::FloatingTextLifetime, 0.f, 1.f);
 			FLinearColor Color = Entry.Color;
 			Color.A = 1.f - FMath::Square(Alpha);
-			DrawLabel(Entry.Text, Screen.X, Screen.Y - 30.f - Alpha * 46.f, Color, Entry.Scale, true);
+			DrawLabel(Entry.Text, Screen.X, Screen.Y - 62.f - Alpha * 46.f, Color, Entry.Scale, true);
 		}
 	}
 

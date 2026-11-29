@@ -19,6 +19,8 @@ Seine Legende ist zur Religion geworden. Aber die Legende stimmt nicht.
 - Visual Studio Build Tools 2022 mit C++
 - Blender 5.2 für die Assets
 - Git mit Git LFS
+- Nur zum Neu-Erzeugen der Stimmen: eine lokale Qwen3-TTS-Installation
+  (siehe `Tools/GenerateVoices.ps1`). Die fertigen Aufnahmen liegen im Repository.
 
 ## Einrichten
 
