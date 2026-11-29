@@ -5,8 +5,8 @@
       "title": "Trial Ground",
       "type": "main",
       "objectives": [
-        { "id": "first_wave", "text": "Defeat the footmen", "event": "kill_footman", "count": 3, "on_complete_dialogue": "graybox_cleared" },
-        { "id": "second_wave", "text": "Hold against the second wave", "event": "kill_footman", "count": 3 }
+        { "id": "first_wave", "text": "Defeat the Order's men", "event": "kill_enemy", "count": 4, "on_complete_dialogue": "graybox_cleared" },
+        { "id": "second_wave", "text": "Hold against the second wave", "event": "kill_enemy", "count": 4 }
       ]
     }
   ]

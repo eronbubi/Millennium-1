@@ -239,6 +239,18 @@ UMilAbility_HeavyAttack::UMilAbility_HeavyAttack()
 	StaminaCost = Step.StaminaCost;
 }
 
+UMilAbility_ZealotAttack::UMilAbility_ZealotAttack()
+{
+	SetAssetTags(FGameplayTagContainer(MilTags::Ability_Attack_Light));
+
+	FMilAttackStep First = MakeStep(MilAssets::AnimAttack1, 1.f, 0.44f, 0.60f, 0.90f, 12.f, 8.f, 0.f);
+	First.Range = 160.f;
+	FMilAttackStep Second = MakeStep(MilAssets::AnimAttack2, 1.f, 0.44f, 0.60f, 0.95f, 12.f, 8.f, 0.f);
+	Second.Range = 160.f;
+	Steps.Add(First);
+	Steps.Add(Second);
+}
+
 UMilAbility_FootmanLight::UMilAbility_FootmanLight()
 {
 	SetAssetTags(FGameplayTagContainer(MilTags::Ability_Attack_Light));

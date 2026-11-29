@@ -67,6 +67,22 @@ protected:
 	virtual void Die(AActor* Killer) override;
 };
 
+/**
+ * Pilgrim Zealot: an unarmed believer. Weak and easy to stagger, but quick,
+ * and he comes in groups. Never blocks.
+ */
+UCLASS()
+class MILLENNIUM_API AMilZealot : public AMilEnemyCharacter
+{
+	GENERATED_BODY()
+
+public:
+	AMilZealot();
+
+protected:
+	virtual void GrantStartupAbilities() override;
+};
+
 /** Footman: sword and shield, blocks, attacks with two swings or an overhead blow. */
 UCLASS()
 class MILLENNIUM_API AMilFootman : public AMilEnemyCharacter

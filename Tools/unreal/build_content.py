@@ -295,8 +295,16 @@ def build_level(props):
 
     # Eskil starts at one end, the Order at the other.
     spawn(actor_subsystem, unreal.PlayerStart, (-900.0, 0.0, 110.0), yaw=0.0, label="PlayerStart")
-    for index, y in enumerate((-380.0, 0.0, 380.0)):
-        spawn(actor_subsystem, unreal.MilEnemySpawnPoint, (800.0 if y else 950.0, y, 20.0), yaw=180.0, label="EnemySpawn_%d" % index)
+    # Two footmen in the middle, a zealot on each wing.
+    enemy_spawns = (
+        ("Footman", unreal.MilFootman, 950.0, -150.0),
+        ("Footman", unreal.MilFootman, 950.0, 150.0),
+        ("Zealot", unreal.MilZealot, 780.0, -520.0),
+        ("Zealot", unreal.MilZealot, 780.0, 520.0),
+    )
+    for index, (kind, enemy_class, x, y) in enumerate(enemy_spawns):
+        point = spawn(actor_subsystem, unreal.MilEnemySpawnPoint, (x, y, 20.0), yaw=180.0, label="EnemySpawn_%d_%s" % (index, kind))
+        point.set_editor_property("enemy_class", enemy_class)
 
     # A gate Eskil walks through on his way to the enemies: starts the first lines.
     gate = spawn(actor_subsystem, unreal.MilStoryTrigger, (-550.0, 0.0, 150.0), label="Story_Intro")

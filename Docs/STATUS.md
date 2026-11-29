@@ -5,7 +5,7 @@ Stand: 2026-11-29, nach der ersten Bau-Nacht.
 ## Kurzfassung
 
 Es gibt ein startbares Unreal-Projekt mit einem spielbaren Kampf-Graybox:
-Eskil kämpft in einer Arena gegen Wellen von Footmen, mit Schwert, Ausweichen,
+Eskil kämpft in einer Arena gegen Wellen von Footmen und Zealots, mit Schwert, Ausweichen,
 Blocken und den zwei Echos Hale und Runa. Dialoge, Quests, Speichern und Maren
 als Begleiterin funktionieren als Systeme. Das ist das Fundament, kein fertiges Spiel.
 
@@ -46,6 +46,8 @@ eine graue Arena.
 
 - Footman mit Schwert und Schild: nähert sich, umkreist, greift mit zwei Schlägen
   oder schwerem Hieb an, blockt gelegentlich
+- Pilgrim Zealot ohne Waffe: wenig Leben, schnell, schwache Schläge, blockt nie.
+  Ein schwerer Schlag von Eskil reicht
 - Kampf-Regie: in den ersten Begegnungen greift immer nur ein Gegner gleichzeitig an
 
 ### Story-Systeme
@@ -68,19 +70,20 @@ eine graue Arena.
 | Befehl | Zweck |
 | --- | --- |
 | `.\Tools\Build.ps1` | Code kompilieren |
-| `.\Tools\RunTests.ps1` | 18 automatische Tests, ohne Fenster |
+| `.\Tools\RunTests.ps1` | 19 automatische Tests, ohne Fenster |
 | `.\Tools\RunSmokeTest.ps1` | Spiel starten, Bot kämpft, Screenshots nach `Tools/_out/smoke` |
 | `.\Tools\RunUnrealPython.ps1 Tools\unreal\build_content.py` | Materialien, Import, Level neu erzeugen |
 | `blender --background --python Tools/blender/make_weapons.py` | Schwert und Schild neu bauen |
 
 ## Wie geprüft wurde
 
-- 18 automatische Tests: Schaden, Tod, Block, Deckungsbruch, Ausweichen, Haltung,
-  Kombo, Ausdauer, beide Echos, Echo-Sperre, Angriffs-Regie, Footman-KI, Begleiterin,
+- 19 automatische Tests: Schaden, Tod, Block, Deckungsbruch, Ausweichen, Haltung,
+  Kombo, Ausdauer, beide Echos, Echo-Sperre, Angriffs-Regie, Footman-KI, Zealot-KI, Begleiterin,
   Story-Daten, Quests, Speichern, Dialog-Ablauf. Alle grün.
 - Bot-Spieltest im echten Spiel mit Grafik: ein Bot spielt Eskil über dieselben
-  Eingaben wie ein Mensch. Letzter Lauf: 30 Sekunden überlebt mit 21 Leben, 2 Footmen
-  besiegt, 13 Treffer ausgeteilt, 5 kassiert, Hale 4-mal und Runa 1-mal benutzt.
+  Eingaben wie ein Mensch. Letzter Lauf gegen zwei Footmen und zwei Zealots pro Welle:
+  30 Sekunden überlebt mit 16 Leben, Welle 2 erreicht, 5 Gegner besiegt, 19 Treffer
+  ausgeteilt, 4 kassiert, Hale 4-mal und Runa 1-mal benutzt.
 - Screenshots aus dem Spiel angesehen: Figuren, Waffen in den Händen, Geister,
   Untertitel, Quest-Anzeige.
 
@@ -103,15 +106,15 @@ eine graue Arena.
   nicht für Level mit Hindernissen.
 - Beim Anvisieren läuft Eskil seitwärts mit der Vorwärts-Animation.
 - Kein Ton.
-- Die Balance ist ein erster Wurf. Mit den aktuellen Werten fiel Eskil in sechs
-  Bot-Läufen von je 30 Sekunden zweimal (nach 24 und 29 Sekunden) und überlebte viermal.
+- Die Balance ist ein erster Wurf. Mit den aktuellen Werten fiel Eskil in sieben
+  Bot-Läufen von je 30 Sekunden zweimal (nach 24 und 29 Sekunden) und überlebte fünfmal.
   Der Bot spielt schlechter als ein Mensch, das sagt also wenig über die echte Härte.
 
 ## Was als Nächstes kommt
 
 1. Du spielst den Graybox und sagst, was sich falsch anfühlt.
 2. Schwert-Animationen besorgen (siehe unten), dann Kampf darauf umstellen.
-3. Zealot und Archer als weitere Gegner.
+3. Archer als Fernkämpfer.
 4. Level für den Vertical Slice: Grabkammer, Heiligtum, Vorhof.
 5. Eskil und Maren als MetaHumans.
 6. Warden Osric als Boss.

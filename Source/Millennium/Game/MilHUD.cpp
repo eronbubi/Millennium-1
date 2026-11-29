@@ -98,7 +98,7 @@ void AMilHUD::DrawHUD()
 		if (GameMode->bSpawnWaves)
 		{
 			DrawRect(ColorBack, RightX - 12.f, RightY, 372.f, 34.f);
-			DrawLabel(FString::Printf(TEXT("Wave %d   Footmen %d"), GameMode->GetWaveNumber(), GameMode->GetAliveEnemyCount()), RightX, RightY + 6.f, ColorMuted, 1.2f);
+			DrawLabel(FString::Printf(TEXT("Wave %d   Enemies %d"), GameMode->GetWaveNumber(), GameMode->GetAliveEnemyCount()), RightX, RightY + 6.f, ColorMuted, 1.2f);
 			RightY += 40.f;
 		}
 	}

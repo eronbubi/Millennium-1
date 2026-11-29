@@ -42,16 +42,42 @@ void AMilEnemyCharacter::Die(AActor* Killer)
 	Super::Die(Killer);
 	SetLifeSpan(10.f);
 
-	if (!DeathEvent.IsNone())
+	if (const UGameInstance* GameInstance = GetGameInstance())
 	{
-		if (const UGameInstance* GameInstance = GetGameInstance())
+		if (UMilRunState* RunState = GameInstance->GetSubsystem<UMilRunState>())
 		{
-			if (UMilRunState* RunState = GameInstance->GetSubsystem<UMilRunState>())
+			// Quests can wait for a specific enemy type or for any enemy.
+			if (!DeathEvent.IsNone())
 			{
 				RunState->NotifyEvent(DeathEvent);
 			}
+			RunState->NotifyEvent(TEXT("kill_enemy"));
 		}
 	}
+}
+
+AMilZealot::AMilZealot()
+{
+	DisplayName = FText::FromString(TEXT("Pilgrim Zealot"));
+	DeathEvent = TEXT("kill_zealot");
+
+	StartMaxHealth = 40.f;
+	StartMaxStamina = 40.f;
+	StartMaxPoise = 15.f;
+	WalkSpeed = 430.f;
+
+	AttackRange = 150.f;
+	HoldDistance = 380.f;
+	HeavyAttackChance = 0.f;
+	ComboChance = 0.3f;
+	RecoverTimeMin = 0.7f;
+	RecoverTimeMax = 1.4f;
+	bCanBlock = false;
+}
+
+void AMilZealot::GrantStartupAbilities()
+{
+	GrantAbility(UMilAbility_ZealotAttack::StaticClass(), MilTags::Ability_Attack_Light);
 }
 
 AMilFootman::AMilFootman()

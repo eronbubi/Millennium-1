@@ -461,6 +461,41 @@ bool FMilFootmanAITest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilZealotTest, "Millennium.AI.Zealot", MIL_TEST_FLAGS)
+bool FMilZealotTest::RunTest(const FString& Parameters)
+{
+	FMilTestWorld Test;
+	AMilPlayerCharacter* Eskil = Test.SpawnPlayer(FVector(0.f, 0.f, 100.f));
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AMilZealot* Zealot = Test.World->SpawnActor<AMilZealot>(FVector(700.f, 0.f, 100.f), FRotator(0.f, 180.f, 0.f), Params);
+	if (!TestTrue(TEXT("characters spawned"), Eskil && Zealot))
+	{
+		return false;
+	}
+
+	Test.Advance(0.1f);
+	TestEqual(TEXT("a zealot has little health"), Zealot->GetHealth(), 40.f, 0.01f);
+	TestFalse(TEXT("a zealot cannot block"), Zealot->bCanBlock);
+
+	// He runs up and hits with bare hands.
+	float Lost = 0.f;
+	for (int32 Step = 0; Step < 80 && Lost <= 0.f; ++Step)
+	{
+		Test.Advance(0.25f);
+		Lost = 100.f - Eskil->GetHealth();
+	}
+	TestTrue(FString::Printf(TEXT("the zealot hit Eskil with weak blows (lost %.0f health)"), Lost), Lost > 11.9f && Lost < 24.1f);
+
+	// Eskil's heavy attack deals 40: one blow is enough.
+	FMilHitInfo Hit;
+	Hit.Attacker = Eskil;
+	Hit.Damage = 40.f;
+	TestTrue(TEXT("one heavy blow kills a zealot"), Zealot->ReceiveHit(Hit) == EMilHitResult::Killed);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilCompanionTest, "Millennium.Companion.FollowsAndKeepsAway", MIL_TEST_FLAGS)
 bool FMilCompanionTest::RunTest(const FString& Parameters)
 {

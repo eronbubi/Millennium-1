@@ -124,6 +124,16 @@ public:
 	UMilAbility_HeavyAttack();
 };
 
+/** Pilgrim Zealot: one or two quick, weak blows with bare hands. */
+UCLASS()
+class MILLENNIUM_API UMilAbility_ZealotAttack : public UMilAbility_Melee
+{
+	GENERATED_BODY()
+
+public:
+	UMilAbility_ZealotAttack();
+};
+
 /** Footman: two telegraphed swings. */
 UCLASS()
 class MILLENNIUM_API UMilAbility_FootmanLight : public UMilAbility_Melee
