@@ -28,8 +28,19 @@ namespace MilAssets
 	inline const TCHAR* const ShapeCube = TEXT("/Engine/BasicShapes/Cube.Cube");
 	inline const TCHAR* const ShapeCylinder = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
 
-	/** Translucent material of the echoes. Created by Tools/unreal/create_content.py. */
+	/** Translucent material of the echoes. Created by Tools/unreal/build_content.py. */
 	inline const TCHAR* const EchoMaterial = TEXT("/Game/Millennium/Materials/M_Echo.M_Echo");
+
+	/** Weapons modelled in Blender by Tools/blender/make_weapons.py. */
+	inline const TCHAR* const SwordMesh = TEXT("/Game/Millennium/Props/SM_ArmingSword.SM_ArmingSword");
+	inline const TCHAR* const ShieldMesh = TEXT("/Game/Millennium/Props/SM_RoundShield.SM_RoundShield");
+
+	/**
+	 * Bones of the character skeleton that hold the weapons. The matching grip
+	 * offsets are measured by Tools/unreal/measure_hand_grip.py.
+	 */
+	inline const FName RightHandSocket = TEXT("hand_r");
+	inline const FName LeftHandSocket = TEXT("hand_l");
 
 	/** Loads an asset by path and returns null without a warning if it does not exist. */
 	template <typename T>

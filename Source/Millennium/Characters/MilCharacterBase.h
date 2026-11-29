@@ -122,6 +122,12 @@ public:
 	/** True if Target stands inside the frontal arc of this character. */
 	bool IsInFront(const AActor* Target, float MinDot = 0.3f) const;
 
+	/** Called on the attacker after one of its hits was resolved. */
+	virtual void OnHitDealt(AMilCharacterBase* Victim, EMilHitResult Result) {}
+
+	/** Called on the victim after a hit against it was resolved. */
+	virtual void OnHitTaken(const FMilHitInfo& Hit, EMilHitResult Result) {}
+
 	/** Turns the character towards the direction it wants to attack in. */
 	virtual void FaceAttackDirection() {}
 
@@ -206,6 +212,25 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Presentation")
 	TObjectPtr<UStaticMeshComponent> FallbackBody;
 
+	/** Weapon in the right hand, e.g. the sword. */
+	UPROPERTY(VisibleAnywhere, Category = "Presentation")
+	TObjectPtr<UStaticMeshComponent> RightHandItem;
+
+	/** Item in the left hand, e.g. the shield. */
+	UPROPERTY(VisibleAnywhere, Category = "Presentation")
+	TObjectPtr<UStaticMeshComponent> LeftHandItem;
+
+	/** Placement of the hand items relative to the hand bones. */
+	UPROPERTY(EditAnywhere, Category = "Presentation")
+	FTransform RightHandItemOffset = FTransform::Identity;
+
+	UPROPERTY(EditAnywhere, Category = "Presentation")
+	FTransform LeftHandItemOffset = FTransform::Identity;
+
+	/** Speed at which a damaging hit pushes this character away from the attacker. */
+	UPROPERTY(EditAnywhere, Category = "Combat|Values")
+	float KnockbackSpeed = 260.f;
+
 	// --- Tuning --------------------------------------------------------------
 
 	UPROPERTY(EditAnywhere, Category = "Combat|Values")
@@ -255,6 +280,8 @@ protected:
 	float WalkSpeed = 520.f;
 
 	const TCHAR* MeshPath = nullptr;
+	const TCHAR* RightHandMeshPath = nullptr;
+	const TCHAR* LeftHandMeshPath = nullptr;
 
 private:
 	/** Sends damage through the ability system so the attribute set can react to it. */

@@ -39,7 +39,7 @@ public:
 
 	/** Chance to follow a light swing with the next one. */
 	UPROPERTY(EditAnywhere, Category = "AI")
-	float ComboChance = 0.55f;
+	float ComboChance = 0.4f;
 
 	/** Chance to raise the guard when Eskil starts an attack nearby. */
 	UPROPERTY(EditAnywhere, Category = "AI")
@@ -51,10 +51,10 @@ public:
 
 	/** Pause after an attack, picked between Min and Max. */
 	UPROPERTY(EditAnywhere, Category = "AI")
-	float RecoverTimeMin = 0.9f;
+	float RecoverTimeMin = 1.1f;
 
 	UPROPERTY(EditAnywhere, Category = "AI")
-	float RecoverTimeMax = 1.7f;
+	float RecoverTimeMax = 2.f;
 
 	UPROPERTY(EditAnywhere, Category = "AI")
 	bool bCanBlock = false;

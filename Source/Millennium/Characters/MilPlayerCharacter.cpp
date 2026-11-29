@@ -18,6 +18,7 @@
 #include "InputActionValue.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Kismet/GameplayStatics.h"
 #include "Millennium.h"
 
 AMilPlayerCharacter::AMilPlayerCharacter()
@@ -25,6 +26,7 @@ AMilPlayerCharacter::AMilPlayerCharacter()
 	Team = EMilTeam::Player;
 	DisplayName = FText::FromString(TEXT("Eskil"));
 	MeshPath = MilAssets::PlayerMesh;
+	RightHandMeshPath = MilAssets::SwordMesh;
 
 	StartMaxHealth = 100.f;
 	StartMaxStamina = 100.f;
@@ -47,6 +49,76 @@ AMilPlayerCharacter::AMilPlayerCharacter()
 void AMilPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	BaseCameraOffset = CameraBoom->SocketOffset;
+}
+
+// --- Hit feedback ------------------------------------------------------------
+
+void AMilPlayerCharacter::OnHitDealt(AMilCharacterBase* Victim, EMilHitResult Result)
+{
+	switch (Result)
+	{
+	case EMilHitResult::Damaged:
+		RequestHitStop(0.05f);
+		AddCameraShake(4.f);
+		break;
+	case EMilHitResult::Killed:
+		RequestHitStop(0.11f);
+		AddCameraShake(9.f);
+		break;
+	case EMilHitResult::GuardBroken:
+		RequestHitStop(0.08f);
+		AddCameraShake(6.f);
+		break;
+	case EMilHitResult::Blocked:
+	case EMilHitResult::PerfectBlocked:
+		AddCameraShake(3.f);
+		break;
+	default:
+		break;
+	}
+}
+
+void AMilPlayerCharacter::OnHitTaken(const FMilHitInfo& Hit, EMilHitResult Result)
+{
+	switch (Result)
+	{
+	case EMilHitResult::Damaged:
+	case EMilHitResult::Killed:
+		RequestHitStop(0.07f);
+		AddCameraShake(10.f);
+		break;
+	case EMilHitResult::GuardBroken:
+		RequestHitStop(0.10f);
+		AddCameraShake(12.f);
+		break;
+	case EMilHitResult::PerfectBlocked:
+		RequestHitStop(0.14f);
+		AddCameraShake(7.f);
+		break;
+	case EMilHitResult::Blocked:
+		AddCameraShake(4.f);
+		break;
+	default:
+		break;
+	}
+}
+
+void AMilPlayerCharacter::RequestHitStop(float RealSeconds)
+{
+	// Only when a person or the playtest bot plays: automated tests advance
+	// time themselves and must not be slowed down.
+	if (!IsPlayerControlled() || RealSeconds <= 0.f)
+	{
+		return;
+	}
+	HitStopEndRealTime = FMath::Max(HitStopEndRealTime, GetWorld()->GetRealTimeSeconds() + RealSeconds);
+	UGameplayStatics::SetGlobalTimeDilation(this, 0.06f);
+}
+
+void AMilPlayerCharacter::AddCameraShake(float Strength)
+{
+	CameraShakeStrength = FMath::Max(CameraShakeStrength, Strength);
 }
 
 void AMilPlayerCharacter::GrantStartupAbilities()
@@ -64,6 +136,24 @@ void AMilPlayerCharacter::GrantStartupAbilities()
 void AMilPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (HitStopEndRealTime > 0.0 && GetWorld()->GetRealTimeSeconds() >= HitStopEndRealTime)
+	{
+		HitStopEndRealTime = 0.0;
+		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	}
+
+	if (CameraShakeStrength > 0.1f)
+	{
+		const FVector Jitter(0.f, FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f));
+		CameraBoom->SocketOffset = BaseCameraOffset + Jitter * CameraShakeStrength;
+		CameraShakeStrength = FMath::FInterpTo(CameraShakeStrength, 0.f, DeltaSeconds, 12.f);
+	}
+	else if (CameraShakeStrength > 0.f)
+	{
+		CameraShakeStrength = 0.f;
+		CameraBoom->SocketOffset = BaseCameraOffset;
+	}
 
 	if (IsDead())
 	{

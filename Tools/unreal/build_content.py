@@ -117,9 +117,54 @@ def build_echo_material():
     report("material %s expressions=%d" % (path, library.get_num_material_expressions(material)))
 
 
+# --- Surface materials -------------------------------------------------------
+
+# name: (base color, metallic, roughness). The names match the material names
+# used in the Blender files, so imported meshes pick them up by slot name.
+SURFACE_MATERIALS = {
+    "M_GraveStone": ((0.30, 0.29, 0.27), 0.0, 0.92),
+    "M_Steel": ((0.56, 0.57, 0.58), 1.0, 0.32),
+    "M_Iron": ((0.28, 0.28, 0.29), 1.0, 0.55),
+    "M_Leather": ((0.11, 0.07, 0.045), 0.0, 0.80),
+    "M_ShieldWood": ((0.20, 0.13, 0.08), 0.0, 0.75),
+}
+
+
+def build_surface_materials():
+    library = unreal.MaterialEditingLibrary
+    materials = {}
+    for name, (color, metallic, roughness) in SURFACE_MATERIALS.items():
+        path = MATERIAL_DIR + "/" + name
+        if unreal.EditorAssetLibrary.does_asset_exist(path):
+            material = unreal.load_asset(path)
+            library.delete_all_material_expressions(material)
+        else:
+            material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+                name, MATERIAL_DIR, unreal.Material, unreal.MaterialFactoryNew())
+
+        base_color = library.create_material_expression(material, unreal.MaterialExpressionConstant3Vector, -400, -100)
+        base_color.set_editor_property("constant", unreal.LinearColor(color[0], color[1], color[2], 1.0))
+        library.connect_material_property(base_color, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+        metallic_value = library.create_material_expression(material, unreal.MaterialExpressionConstant, -400, 100)
+        metallic_value.set_editor_property("r", metallic)
+        library.connect_material_property(metallic_value, "", unreal.MaterialProperty.MP_METALLIC)
+
+        roughness_value = library.create_material_expression(material, unreal.MaterialExpressionConstant, -400, 200)
+        roughness_value.set_editor_property("r", roughness)
+        library.connect_material_property(roughness_value, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+        library.recompile_material(material)
+        unreal.EditorAssetLibrary.save_asset(path)
+        materials[name] = material
+
+    report("surface materials=%d" % len(materials))
+    return materials
+
+
 # --- Props from Blender ------------------------------------------------------
 
-def import_props():
+def import_props(materials):
     imported = []
     if not os.path.isdir(EXPORT_DIR):
         report("no export folder at %s" % EXPORT_DIR)
@@ -144,20 +189,45 @@ def import_props():
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
 
     mesh_subsystem = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    imported_materials = []
     for task in tasks:
         for object_path in task.get_editor_property("imported_object_paths"):
             asset = unreal.load_asset(object_path)
+            if isinstance(asset, unreal.MaterialInterface):
+                imported_materials.append(asset)
+                continue
             if not isinstance(asset, unreal.StaticMesh):
                 continue
+
+            # Use the project's surface materials instead of the imported ones.
+            replaced = 0
+            for index, slot in enumerate(asset.get_editor_property("static_materials")):
+                managed = materials.get(str(slot.get_editor_property("material_slot_name")))
+                if managed:
+                    asset.set_material(index, managed)
+                    replaced += 1
+
             # Simple box collision so characters cannot walk through the prop.
             mesh_subsystem.remove_collisions(asset)
             mesh_subsystem.add_simple_collisions(asset, unreal.ScriptCollisionShapeType.BOX)
             unreal.EditorAssetLibrary.save_loaded_asset(asset)
             bounds = asset.get_bounds().box_extent
-            triangles = mesh_subsystem.get_number_verts(asset, 0)
-            report("prop %s size_cm=(%.0f, %.0f, %.0f) verts=%d" % (
-                asset.get_path_name(), bounds.x * 2.0, bounds.y * 2.0, bounds.z * 2.0, triangles))
+            report("prop %s size_cm=(%.0f, %.0f, %.0f) verts=%d materials_replaced=%d" % (
+                asset.get_path_name(), bounds.x * 2.0, bounds.y * 2.0, bounds.z * 2.0,
+                mesh_subsystem.get_number_verts(asset, 0), replaced))
             imported.append(asset)
+
+    # The importer creates a material per Blender material. They are replaced
+    # by the project's own materials, so the generated copies are removed.
+    for material in imported_materials:
+        if material.get_name() in materials and material.get_path_name().startswith(PROP_DIR):
+            unreal.EditorAssetLibrary.delete_asset(material.get_path_name().split(".")[0])
+
+    for name in materials:
+        leftover = PROP_DIR + "/" + name
+        if unreal.EditorAssetLibrary.does_asset_exist(leftover):
+            unreal.EditorAssetLibrary.delete_asset(leftover)
+
     return imported
 
 
@@ -322,9 +392,15 @@ def main():
         except Exception as error:  # keep going so one failure does not hide the others
             report("FAILED %s: %r" % (step_name, error))
 
+    materials = {}
+    try:
+        materials = build_surface_materials()
+    except Exception as error:
+        report("FAILED surface materials: %r" % (error,))
+
     props = []
     try:
-        props = import_props()
+        props = import_props(materials)
     except Exception as error:
         report("FAILED props: %r" % (error,))
 

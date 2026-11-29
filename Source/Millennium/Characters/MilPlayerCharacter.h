@@ -30,6 +30,14 @@ public:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void FaceAttackDirection() override;
 	virtual FVector GetDodgeDirection() const override;
+	virtual void OnHitDealt(AMilCharacterBase* Victim, EMilHitResult Result) override;
+	virtual void OnHitTaken(const FMilHitInfo& Hit, EMilHitResult Result) override;
+
+	/** Freezes the game for a moment to give a hit weight. Seconds are real time. */
+	void RequestHitStop(float RealSeconds);
+
+	/** Shakes the camera. Strength is the largest offset in centimetres. */
+	void AddCameraShake(float Strength);
 
 	/** Movement input. X is right, Y is forward, both in the range -1 to 1. */
 	void InputMove(const FVector2D& Axis);
@@ -139,4 +147,8 @@ private:
 	FGameplayTag BufferedTag;
 	double BufferedUntil = 0.0;
 	bool bBlockHeld = false;
+
+	FVector BaseCameraOffset = FVector::ZeroVector;
+	float CameraShakeStrength = 0.f;
+	double HitStopEndRealTime = 0.0;
 };

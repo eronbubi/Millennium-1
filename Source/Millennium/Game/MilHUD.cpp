@@ -98,7 +98,8 @@ void AMilHUD::DrawHUD()
 
 	if (const AMilGameMode* GameMode = GetWorld()->GetAuthGameMode<AMilGameMode>())
 	{
-		DrawLabel(FString::Printf(TEXT("Wave %d   Footmen %d"), GameMode->GetWaveNumber(), GameMode->GetAliveEnemyCount()), Width - 260.f, 40.f, ColorMuted);
+		DrawRect(ColorBack, Width - 272.f, 32.f, 232.f, 34.f);
+		DrawLabel(FString::Printf(TEXT("Wave %d   Footmen %d"), GameMode->GetWaveNumber(), GameMode->GetAliveEnemyCount()), Width - 260.f, 38.f, ColorText, 1.2f);
 	}
 
 	if (Player->IsDead())

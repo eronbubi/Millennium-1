@@ -26,8 +26,11 @@ public:
 
 	int32 GetActiveTokenCount() const;
 
-	/** Number of enemies that may attack at once. */
-	int32 MaxTokens = 2;
+	/**
+	 * Number of enemies that may attack at once. One for the first encounters
+	 * of the game; later regions raise it.
+	 */
+	int32 MaxTokens = 1;
 
 private:
 	void RemoveStaleTokens();

@@ -44,6 +44,8 @@ void AMilEnemyCharacter::Die(AActor* Killer)
 AMilFootman::AMilFootman()
 {
 	DisplayName = FText::FromString(TEXT("Footman"));
+	RightHandMeshPath = MilAssets::SwordMesh;
+	LeftHandMeshPath = MilAssets::ShieldMesh;
 
 	StartMaxHealth = 85.f;
 	StartMaxStamina = 60.f;

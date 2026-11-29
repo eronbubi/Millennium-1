@@ -60,6 +60,20 @@ AMilCharacterBase::AMilCharacterBase()
 		GuardMesh->SetStaticMesh(CubeMesh.Object);
 	}
 
+	// Grip placement for the placeholder skeleton, measured by
+	// Tools/unreal/measure_hand_grip.py: blade out of the thumb side of the
+	// right fist, shield board in front of the back of the left hand.
+	RightHandItemOffset = FTransform(FRotator(76.89f, -147.12f, 117.57f), FVector(-6.82f, -0.72f, 0.12f));
+	LeftHandItemOffset = FTransform(FRotator(6.03f, 95.92f, -168.33f), FVector(6.82f, 0.72f, -0.12f));
+
+	RightHandItem = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RightHandItem"));
+	RightHandItem->SetupAttachment(Body, MilAssets::RightHandSocket);
+	RightHandItem->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	LeftHandItem = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeftHandItem"));
+	LeftHandItem->SetupAttachment(Body, MilAssets::LeftHandSocket);
+	LeftHandItem->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
 	FallbackBody = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FallbackBody"));
 	FallbackBody->SetupAttachment(RootComponent);
 	FallbackBody->SetRelativeScale3D(FVector(0.7f, 0.7f, 1.8f));
@@ -120,6 +134,17 @@ void AMilCharacterBase::SetupVisuals()
 	{
 		FallbackBody->SetVisibility(true);
 		UE_LOG(LogMillennium, Warning, TEXT("%s: placeholder mesh not found. Run Tools/Setup-EpicContent.ps1. Using a stand-in body."), *GetName());
+	}
+
+	if (UStaticMesh* RightMesh = RightHandMeshPath ? MilAssets::Load<UStaticMesh>(RightHandMeshPath) : nullptr)
+	{
+		RightHandItem->SetStaticMesh(RightMesh);
+		RightHandItem->SetRelativeTransform(RightHandItemOffset);
+	}
+	if (UStaticMesh* LeftMesh = LeftHandMeshPath ? MilAssets::Load<UStaticMesh>(LeftHandMeshPath) : nullptr)
+	{
+		LeftHandItem->SetStaticMesh(LeftMesh);
+		LeftHandItem->SetRelativeTransform(LeftHandItemOffset);
 	}
 }
 
@@ -242,6 +267,19 @@ EMilHitResult AMilCharacterBase::ReceiveHit(const FMilHitInfo& Hit)
 	{
 		ApplyDamageEffect(Hit.Attacker, Hit.Damage, Hit.PoiseDamage);
 		Result = bDead ? EMilHitResult::Killed : EMilHitResult::Damaged;
+	}
+
+	// A hit that got through shoves the victim away from the attacker.
+	if (!bDead && Hit.Attacker && KnockbackSpeed > 0.f && (Result == EMilHitResult::Damaged || Result == EMilHitResult::GuardBroken))
+	{
+		const FVector Away = (GetActorLocation() - Hit.Attacker->GetActorLocation()).GetSafeNormal2D();
+		ApplyPush(Away * KnockbackSpeed, 0.12f);
+	}
+
+	OnHitTaken(Hit, Result);
+	if (Hit.Attacker)
+	{
+		Hit.Attacker->OnHitDealt(this, Result);
 	}
 
 	OnHitReceived.Broadcast(this, Hit, Result);
@@ -445,7 +483,8 @@ void AMilCharacterBase::StopAnimation(float BlendOut)
 
 void AMilCharacterBase::SetGuardVisible(bool bVisible)
 {
-	GuardMesh->SetVisibility(bVisible);
+	// Characters that carry a shield do not need the stand-in guard marker.
+	GuardMesh->SetVisibility(bVisible && LeftHandItem->GetStaticMesh() == nullptr);
 }
 
 void AMilCharacterBase::ApplyPush(const FVector& Velocity, float Duration)
