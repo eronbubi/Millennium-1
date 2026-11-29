@@ -34,7 +34,8 @@ Code kompilieren:
 .\Tools\Build.ps1
 ```
 
-Spielen, ohne den Editor zu öffnen:
+Spielen, ohne den Editor zu öffnen: `Play.bat` doppelklicken (Grabstätte) oder
+`PlayArena.bat` (Arena). Im Terminal:
 
 ```powershell
 .\Tools\Play.ps1

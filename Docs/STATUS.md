@@ -18,15 +18,23 @@ Tritt-Animationen, die Level sind graue Kisten.
 
 ## Spielen
 
+Am einfachsten per Doppelklick im Projektordner:
+
+- `Play.bat` startet die Grabstätte in einem eigenen Fenster.
+- `PlayArena.bat` startet die Arena.
+
+Oder im Terminal:
+
 ```powershell
 .\Tools\Play.ps1
 ```
 
-Startet die Grabstätte in einem eigenen Fenster. Die Arena:
-
 ```powershell
 .\Tools\Play.ps1 -Level Graybox
 ```
+
+Falls PowerShell das Skript wegen der Ausführungsrichtlinie ablehnt, die
+`.bat`-Dateien nehmen. Beenden mit Alt+F4.
 
 Steuerung steht in [CONTROLS.md](CONTROLS.md).
 
@@ -129,6 +137,9 @@ Steuerung steht in [CONTROLS.md](CONTROLS.md).
 - **Nebenquest an Hales Grab.** Der Auslöser steht im Level, der Bot läuft nicht hin.
 - **Performance.** Nicht gemessen.
 - **Fertiges Spiel als Paket.** Bisher läuft alles über die Engine-Installation.
+
+Der Start über `Play.bat` ist geprüft: Fenster öffnet sich, die Grabstätte lädt mit
+dem Story-Spielmodus.
 
 ## Bekannte Schwächen
 
