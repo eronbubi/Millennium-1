@@ -1,5 +1,6 @@
 #include "Game/MilGameMode.h"
 
+#include "Characters/MilCompanion.h"
 #include "Characters/MilEnemyCharacter.h"
 #include "Characters/MilPlayerCharacter.h"
 #include "Components/BillboardComponent.h"
@@ -67,6 +68,19 @@ void AMilGameMode::StartPlay()
 	if (AMilCharacterBase* Player = Cast<AMilCharacterBase>(UGameplayStatics::GetPlayerPawn(this, 0)))
 	{
 		Player->OnDeath.AddUObject(this, &AMilGameMode::HandlePlayerDeath);
+
+		if (bSpawnCompanion)
+		{
+			const FRotator Facing(0.f, Player->GetActorRotation().Yaw, 0.f);
+			const FVector Place = Player->GetActorLocation() - Facing.Vector() * 260.f - FRotationMatrix(Facing).GetUnitAxis(EAxis::Y) * 140.f;
+
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+			if (AMilCompanion* Maren = GetWorld()->SpawnActor<AMilCompanion>(Place, Facing, Params))
+			{
+				Maren->Leader = Player;
+			}
+		}
 	}
 
 	if (bSpawnWaves)

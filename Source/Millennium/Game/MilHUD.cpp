@@ -60,7 +60,7 @@ void AMilHUD::DrawHUD()
 	for (TActorIterator<AMilCharacterBase> It(GetWorld()); It; ++It)
 	{
 		const AMilCharacterBase* Character = *It;
-		if (Character == Player || Character->IsDead() || Character->Team != EMilTeam::Order)
+		if (Character == Player || Character->IsDead())
 		{
 			continue;
 		}
@@ -68,6 +68,13 @@ void AMilHUD::DrawHUD()
 		const FVector Screen = Project(Character->GetActorLocation() + FVector(0.f, 0.f, 125.f));
 		if (Screen.Z <= 0.f)
 		{
+			continue;
+		}
+
+		if (Character->Team != EMilTeam::Order)
+		{
+			// Friends get their name instead of a health bar.
+			DrawLabel(Character->DisplayName.ToString(), Screen.X, Screen.Y - 6.f, ColorSpeaker, 1.1f, true);
 			continue;
 		}
 

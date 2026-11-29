@@ -5,6 +5,7 @@
 #include "AI/MilCombatDirector.h"
 #include "Abilities/MilAttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "Characters/MilCompanion.h"
 #include "Characters/MilEnemyCharacter.h"
 #include "Characters/MilPlayerCharacter.h"
 #include "Components/StaticMeshComponent.h"
@@ -457,6 +458,49 @@ bool FMilFootmanAITest::RunTest(const FString& Parameters)
 	const float EndDistance = FVector::Dist2D(Eskil->GetActorLocation(), Footman->GetActorLocation());
 	TestTrue(FString::Printf(TEXT("footman closed in (from %.0f to %.0f cm)"), StartDistance, EndDistance), EndDistance < 450.f);
 	TestTrue(FString::Printf(TEXT("footman hit Eskil (first hit after %.2f s)"), TimeToFirstHit), TimeToFirstHit > 0.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilCompanionTest, "Millennium.Companion.FollowsAndKeepsAway", MIL_TEST_FLAGS)
+bool FMilCompanionTest::RunTest(const FString& Parameters)
+{
+	FMilTestWorld Test;
+	AMilPlayerCharacter* Eskil = Test.SpawnPlayer(FVector(0.f, 0.f, 100.f));
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AMilCompanion* Maren = Test.World->SpawnActor<AMilCompanion>(FVector(-300.f, 0.f, 100.f), FRotator::ZeroRotator, Params);
+	if (!TestTrue(TEXT("characters spawned"), Eskil && Maren))
+	{
+		return false;
+	}
+	Maren->Leader = Eskil;
+
+	TestFalse(TEXT("Maren and Eskil are not hostile"), Eskil->IsHostileTo(Maren));
+
+	Test.Advance(1.f);
+	float Distance = FVector::Dist2D(Eskil->GetActorLocation(), Maren->GetActorLocation());
+	TestTrue(FString::Printf(TEXT("she stays where she is while Eskil is close (%.0f cm)"), Distance), Distance > 200.f && Distance < 450.f);
+
+	// Eskil moves on: she catches up and stops at a polite distance.
+	Eskil->SetActorLocation(Eskil->GetActorLocation() + FVector(2500.f, 0.f, 0.f));
+	Test.Advance(7.f);
+	Distance = FVector::Dist2D(Eskil->GetActorLocation(), Maren->GetActorLocation());
+	TestTrue(FString::Printf(TEXT("she follows Eskil (%.0f cm away)"), Distance), Distance < 450.f);
+	TestTrue(FString::Printf(TEXT("she does not crowd him (%.0f cm away)"), Distance), Distance > 150.f);
+
+	// A footman appears in front of Eskil: she backs off to the far side.
+	const FVector EskilLocation = Eskil->GetActorLocation();
+	AMilFootman* Footman = Test.SpawnFootman(EskilLocation + FVector(350.f, 0.f, 0.f), 180.f, false);
+	Test.Advance(5.f);
+	const float ToEnemy = FVector::Dist2D(Footman->GetActorLocation(), Maren->GetActorLocation());
+	const float ToEskil = FVector::Dist2D(Eskil->GetActorLocation(), Maren->GetActorLocation());
+	TestTrue(FString::Printf(TEXT("she keeps away from the enemy (%.0f cm)"), ToEnemy), ToEnemy > 900.f);
+	TestTrue(FString::Printf(TEXT("she stays within reach of Eskil (%.0f cm)"), ToEskil), ToEskil < 1100.f);
+
+	// She cannot be hit: nobody is hostile to her.
+	TestFalse(TEXT("the Order ignores her"), Footman->IsHostileTo(Maren));
+	TestEqual(TEXT("she is unharmed"), Maren->GetHealth(), Maren->GetMaxHealth(), 0.01f);
 	return true;
 }
 

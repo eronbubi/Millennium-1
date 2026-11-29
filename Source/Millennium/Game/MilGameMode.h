@@ -75,6 +75,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Graybox")
 	bool bUnlockAllEchoes = true;
 
+	/** Spawns Maren next to Eskil when the level begins. */
+	UPROPERTY(EditAnywhere, Category = "Graybox")
+	bool bSpawnCompanion = true;
+
 	/** Quest started when the level begins. */
 	UPROPERTY(EditAnywhere, Category = "Graybox")
 	FName StartQuestId = TEXT("graybox_trial");

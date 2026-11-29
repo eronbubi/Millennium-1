@@ -17,6 +17,7 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/RootMotionSource.h"
+#include "Materials/MaterialInterface.h"
 #include "Millennium.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
@@ -51,8 +52,10 @@ AMilCharacterBase::AMilCharacterBase()
 
 	GuardMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GuardMesh"));
 	GuardMesh->SetupAttachment(RootComponent);
-	GuardMesh->SetRelativeLocation(FVector(48.f, 0.f, 20.f));
-	GuardMesh->SetRelativeScale3D(FVector(0.06f, 0.6f, 0.85f));
+	// A bar across the chest, like a blade held up to parry. Stands in for a
+	// guard animation until the real sword animations are in.
+	GuardMesh->SetRelativeLocation(FVector(55.f, 0.f, 35.f));
+	GuardMesh->SetRelativeScale3D(FVector(0.04f, 0.9f, 0.05f));
 	GuardMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GuardMesh->SetVisibility(false);
 	if (CubeMesh.Succeeded())
@@ -134,6 +137,11 @@ void AMilCharacterBase::SetupVisuals()
 	{
 		FallbackBody->SetVisibility(true);
 		UE_LOG(LogMillennium, Warning, TEXT("%s: placeholder mesh not found. Run Tools/Setup-EpicContent.ps1. Using a stand-in body."), *GetName());
+	}
+
+	if (UMaterialInterface* GuardMaterial = MilAssets::Load<UMaterialInterface>(MilAssets::GuardMaterial))
+	{
+		GuardMesh->SetMaterial(0, GuardMaterial);
 	}
 
 	if (UStaticMesh* RightMesh = RightHandMeshPath ? MilAssets::Load<UStaticMesh>(RightHandMeshPath) : nullptr)

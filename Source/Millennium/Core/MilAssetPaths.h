@@ -31,6 +31,9 @@ namespace MilAssets
 	/** Translucent material of the echoes. Created by Tools/unreal/build_content.py. */
 	inline const TCHAR* const EchoMaterial = TEXT("/Game/Millennium/Materials/M_Echo.M_Echo");
 
+	/** Material of the stand-in guard marker. */
+	inline const TCHAR* const GuardMaterial = TEXT("/Game/Millennium/Materials/M_Steel.M_Steel");
+
 	/** Weapons modelled in Blender by Tools/blender/make_weapons.py. */
 	inline const TCHAR* const SwordMesh = TEXT("/Game/Millennium/Props/SM_ArmingSword.SM_ArmingSword");
 	inline const TCHAR* const ShieldMesh = TEXT("/Game/Millennium/Props/SM_RoundShield.SM_RoundShield");
