@@ -1,0 +1,463 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "AI/MilCombatDirector.h"
+#include "Abilities/MilAttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "Characters/MilEnemyCharacter.h"
+#include "Characters/MilPlayerCharacter.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/MilAssetPaths.h"
+#include "Core/MilGameplayTags.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/WorldSettings.h"
+
+#define MIL_TEST_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+namespace
+{
+	/**
+	 * A small game world with a floor, torn down when the test ends.
+	 * Time only advances through Advance(), so every test is deterministic
+	 * apart from the random choices of the enemy AI.
+	 */
+	struct FMilTestWorld
+	{
+		UWorld* World = nullptr;
+
+		FMilTestWorld()
+		{
+			World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("MilTestWorld"));
+			FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+			Context.SetCurrentWorld(World);
+			World->InitializeActorsForPlay(FURL());
+			World->BeginPlay();
+
+			// Without a game mode nobody tells the world that play has begun,
+			// and spawned actors would never receive BeginPlay.
+			if (AWorldSettings* Settings = World->GetWorldSettings())
+			{
+				Settings->NotifyBeginPlay();
+				Settings->NotifyMatchStarted();
+			}
+
+			AStaticMeshActor* Floor = World->SpawnActor<AStaticMeshActor>(FVector(0.f, 0.f, -50.f), FRotator::ZeroRotator);
+			UStaticMeshComponent* FloorMesh = Floor->GetStaticMeshComponent();
+			FloorMesh->SetMobility(EComponentMobility::Movable);
+			FloorMesh->SetStaticMesh(MilAssets::Load<UStaticMesh>(MilAssets::ShapeCube));
+			Floor->SetActorScale3D(FVector(200.f, 200.f, 1.f));
+		}
+
+		~FMilTestWorld()
+		{
+			World->EndPlay(EEndPlayReason::Quit);
+			GEngine->DestroyWorldContext(World);
+			World->DestroyWorld(false);
+		}
+
+		void Advance(float Seconds)
+		{
+			const float Step = 1.f / 60.f;
+			for (float Elapsed = 0.f; Elapsed < Seconds; Elapsed += Step)
+			{
+				World->Tick(LEVELTICK_All, Step);
+				++GFrameCounter;
+			}
+		}
+
+		AMilPlayerCharacter* SpawnPlayer(const FVector& Location, float Yaw = 0.f)
+		{
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AMilPlayerCharacter* Player = World->SpawnActor<AMilPlayerCharacter>(Location, FRotator(0.f, Yaw, 0.f), Params);
+			if (Player)
+			{
+				// Eskil has no controller in tests; let his movement run anyway.
+				Player->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+				Player->GetCharacterMovement()->SetDefaultMovementMode();
+			}
+			return Player;
+		}
+
+		AMilFootman* SpawnFootman(const FVector& Location, float Yaw, bool bWithAI)
+		{
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AMilFootman* Footman = World->SpawnActor<AMilFootman>(Location, FRotator(0.f, Yaw, 0.f), Params);
+			if (Footman && !bWithAI)
+			{
+				if (AController* Controller = Footman->GetController())
+				{
+					Controller->UnPossess();
+					Controller->Destroy();
+				}
+			}
+			return Footman;
+		}
+	};
+
+	/** Eskil at the origin and a passive footman right in front of him, facing each other. */
+	struct FMilDuel : FMilTestWorld
+	{
+		AMilPlayerCharacter* Eskil = nullptr;
+		AMilFootman* Footman = nullptr;
+
+		FMilDuel()
+		{
+			Eskil = SpawnPlayer(FVector(0.f, 0.f, 100.f));
+			Footman = SpawnFootman(FVector(130.f, 0.f, 100.f), 180.f, false);
+			Advance(0.3f);
+		}
+
+		bool IsValid() const { return Eskil && Footman; }
+
+		EMilHitResult FootmanHitsEskil(float Damage, float PoiseDamage = 0.f) const
+		{
+			FMilHitInfo Hit;
+			Hit.Attacker = Footman;
+			Hit.Damage = Damage;
+			Hit.PoiseDamage = PoiseDamage;
+			return Eskil->ReceiveHit(Hit);
+		}
+
+		EMilHitResult EskilHitsFootman(float Damage, float PoiseDamage = 0.f) const
+		{
+			FMilHitInfo Hit;
+			Hit.Attacker = Eskil;
+			Hit.Damage = Damage;
+			Hit.PoiseDamage = PoiseDamage;
+			return Footman->ReceiveHit(Hit);
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilDamageTest, "Millennium.Combat.Damage", MIL_TEST_FLAGS)
+bool FMilDamageTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("Eskil starts with full health"), Duel.Eskil->GetHealth(), 100.f, 0.01f);
+	TestTrue(TEXT("Eskil and the footman are hostile"), Duel.Eskil->IsHostileTo(Duel.Footman));
+
+	TestTrue(TEXT("unguarded hit deals damage"), Duel.FootmanHitsEskil(20.f) == EMilHitResult::Damaged);
+	TestEqual(TEXT("health after a hit of 20"), Duel.Eskil->GetHealth(), 80.f, 0.01f);
+	TestFalse(TEXT("still alive"), Duel.Eskil->IsDead());
+
+	TestTrue(TEXT("lethal hit kills"), Duel.FootmanHitsEskil(500.f) == EMilHitResult::Killed);
+	TestTrue(TEXT("dead after a lethal hit"), Duel.Eskil->IsDead());
+	TestEqual(TEXT("health does not go below zero"), Duel.Eskil->GetHealth(), 0.f, 0.01f);
+	TestTrue(TEXT("a dead character is not hit again"), Duel.FootmanHitsEskil(20.f) == EMilHitResult::Evaded);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilBlockTest, "Millennium.Combat.Block", MIL_TEST_FLAGS)
+bool FMilBlockTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	Duel.Eskil->PressAbility(MilTags::Ability_Block);
+	TestTrue(TEXT("guard is up"), Duel.Eskil->HasStateTag(MilTags::State_Blocking));
+
+	TestTrue(TEXT("frontal hit is blocked"), Duel.FootmanHitsEskil(20.f) == EMilHitResult::Blocked);
+	TestEqual(TEXT("blocked hit costs no health"), Duel.Eskil->GetHealth(), 100.f, 0.01f);
+	TestEqual(TEXT("blocked hit costs stamina"), Duel.Eskil->GetStamina(), 76.f, 0.01f);
+
+	// Turn Eskil around: the guard only protects the front.
+	Duel.Eskil->SetActorRotation(FRotator(0.f, 180.f, 0.f));
+	TestTrue(TEXT("hit from behind goes through the guard"), Duel.FootmanHitsEskil(20.f) == EMilHitResult::Damaged);
+	TestEqual(TEXT("health after the hit from behind"), Duel.Eskil->GetHealth(), 80.f, 0.01f);
+
+	Duel.Eskil->ReleaseAbility(MilTags::Ability_Block);
+	TestFalse(TEXT("guard is down after release"), Duel.Eskil->HasStateTag(MilTags::State_Blocking));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilGuardBreakTest, "Millennium.Combat.GuardBreak", MIL_TEST_FLAGS)
+bool FMilGuardBreakTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	Duel.Eskil->GetAbilitySystemComponent()->SetNumericAttributeBase(UMilAttributeSet::GetStaminaAttribute(), 5.f);
+	Duel.Eskil->PressAbility(MilTags::Ability_Block);
+
+	TestTrue(TEXT("hit breaks the guard when stamina is too low"), Duel.FootmanHitsEskil(20.f) == EMilHitResult::GuardBroken);
+	TestEqual(TEXT("half of the damage gets through"), Duel.Eskil->GetHealth(), 90.f, 0.01f);
+	TestEqual(TEXT("stamina is empty"), Duel.Eskil->GetStamina(), 0.f, 0.01f);
+	TestTrue(TEXT("Eskil staggers"), Duel.Eskil->IsStaggered());
+	TestFalse(TEXT("guard is down"), Duel.Eskil->HasStateTag(MilTags::State_Blocking));
+
+	Duel.Eskil->ReleaseAbility(MilTags::Ability_Block);
+	Duel.Advance(1.6f);
+	TestFalse(TEXT("stagger ends"), Duel.Eskil->IsStaggered());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilDodgeTest, "Millennium.Combat.Dodge", MIL_TEST_FLAGS)
+bool FMilDodgeTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	const FVector Start = Duel.Eskil->GetActorLocation();
+	Duel.Eskil->PressAbility(MilTags::Ability_Dodge);
+	TestTrue(TEXT("dodge started"), Duel.Eskil->HasStateTag(MilTags::State_Dodging));
+	TestEqual(TEXT("dodge costs stamina"), Duel.Eskil->GetStamina(), 78.f, 0.01f);
+
+	TestTrue(TEXT("hit at the start of the dodge is evaded"), Duel.FootmanHitsEskil(20.f) == EMilHitResult::Evaded);
+	TestEqual(TEXT("evaded hit costs no health"), Duel.Eskil->GetHealth(), 100.f, 0.01f);
+
+	Duel.Advance(0.4f);
+	TestTrue(TEXT("hit after the invulnerable window connects"), Duel.FootmanHitsEskil(20.f) == EMilHitResult::Damaged);
+
+	Duel.Advance(0.3f);
+	TestFalse(TEXT("dodge is over"), Duel.Eskil->HasStateTag(MilTags::State_Dodging));
+
+	const float Travelled = FVector::Dist2D(Start, Duel.Eskil->GetActorLocation());
+	TestTrue(FString::Printf(TEXT("dodge moved Eskil (travelled %.0f cm)"), Travelled), Travelled > 200.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilPoiseTest, "Millennium.Combat.Poise", MIL_TEST_FLAGS)
+bool FMilPoiseTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	// The footman has 35 poise.
+	Duel.EskilHitsFootman(5.f, 20.f);
+	TestFalse(TEXT("one light hit does not stagger"), Duel.Footman->IsStaggered());
+	TestEqual(TEXT("poise after the first hit"), Duel.Footman->GetPoise(), 15.f, 0.01f);
+
+	Duel.EskilHitsFootman(5.f, 20.f);
+	TestTrue(TEXT("poise break staggers"), Duel.Footman->IsStaggered());
+	TestEqual(TEXT("poise is restored after the break"), Duel.Footman->GetPoise(), 35.f, 0.01f);
+
+	Duel.Advance(1.2f);
+	TestFalse(TEXT("stagger ends"), Duel.Footman->IsStaggered());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilLightAttackTest, "Millennium.Combat.LightAttack", MIL_TEST_FLAGS)
+bool FMilLightAttackTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	Duel.Eskil->PressAbility(MilTags::Ability_Attack_Light);
+	TestTrue(TEXT("attack started"), Duel.Eskil->IsAbilityActive(MilTags::Ability_Attack_Light));
+	TestTrue(TEXT("attack is committed"), Duel.Eskil->HasStateTag(MilTags::State_Attacking));
+	TestEqual(TEXT("first swing costs stamina"), Duel.Eskil->GetStamina(), 89.f, 0.01f);
+
+	Duel.Advance(4.f);
+	TestFalse(TEXT("attack ended"), Duel.Eskil->IsAbilityActive(MilTags::Ability_Attack_Light));
+	TestEqual(TEXT("one swing hit the footman once"), Duel.Footman->GetHealth(), 67.f, 0.01f);
+
+	// Second press during the swing queues the next swing.
+	Duel.Eskil->PressAbility(MilTags::Ability_Attack_Light);
+	Duel.Advance(0.05f);
+	Duel.Eskil->PressAbility(MilTags::Ability_Attack_Light);
+	Duel.Advance(6.f);
+	TestEqual(TEXT("two swings hit the footman twice"), Duel.Footman->GetHealth(), 31.f, 0.01f);
+	TestFalse(TEXT("combo ended"), Duel.Eskil->IsAbilityActive(MilTags::Ability_Attack_Light));
+	TestFalse(TEXT("no attack state left behind"), Duel.Eskil->HasStateTag(MilTags::State_Attacking));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilStaminaTest, "Millennium.Combat.Stamina", MIL_TEST_FLAGS)
+bool FMilStaminaTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	Duel.Eskil->ConsumeStamina(60.f);
+	TestEqual(TEXT("stamina after use"), Duel.Eskil->GetStamina(), 40.f, 0.01f);
+
+	Duel.Advance(0.5f);
+	TestEqual(TEXT("no regeneration during the delay"), Duel.Eskil->GetStamina(), 40.f, 0.01f);
+
+	Duel.Advance(6.f);
+	TestEqual(TEXT("stamina regenerates to full"), Duel.Eskil->GetStamina(), 100.f, 0.01f);
+
+	Duel.Eskil->GetAbilitySystemComponent()->SetNumericAttributeBase(UMilAttributeSet::GetStaminaAttribute(), 0.f);
+	TestFalse(TEXT("no dodge with empty stamina"), Duel.Eskil->TryActivateAbilityByTag(MilTags::Ability_Dodge));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilEchoHaleTest, "Millennium.Echo.Hale", MIL_TEST_FLAGS)
+bool FMilEchoHaleTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	Duel.Eskil->PressAbility(MilTags::Ability_Echo_Hale);
+	TestTrue(TEXT("shield is up"), Duel.Eskil->HasStateTag(MilTags::State_Shieldwall));
+
+	TestTrue(TEXT("hit in the perfect window is a perfect block"), Duel.FootmanHitsEskil(30.f) == EMilHitResult::PerfectBlocked);
+	TestEqual(TEXT("perfect block costs no health"), Duel.Eskil->GetHealth(), 100.f, 0.01f);
+	TestEqual(TEXT("perfect block costs no stamina"), Duel.Eskil->GetStamina(), 100.f, 0.01f);
+	TestTrue(TEXT("the attacker staggers"), Duel.Footman->IsStaggered());
+
+	Duel.Advance(0.5f);
+	TestTrue(TEXT("later hit is a normal block"), Duel.FootmanHitsEskil(30.f) == EMilHitResult::Blocked);
+	TestEqual(TEXT("normal shield block costs no health"), Duel.Eskil->GetHealth(), 100.f, 0.01f);
+
+	Duel.Advance(0.7f);
+	TestFalse(TEXT("shield is gone after its duration"), Duel.Eskil->HasStateTag(MilTags::State_Shieldwall));
+	TestTrue(TEXT("hit after the shield connects"), Duel.FootmanHitsEskil(30.f) == EMilHitResult::Damaged);
+
+	const float Remaining = Duel.Eskil->GetCooldownRemaining(MilTags::Cooldown_Echo_Hale);
+	TestTrue(FString::Printf(TEXT("cooldown is running (%.2f s left)"), Remaining), Remaining > 4.f && Remaining < 5.f);
+	TestFalse(TEXT("cannot be used during the cooldown"), Duel.Eskil->TryActivateAbilityByTag(MilTags::Ability_Echo_Hale));
+
+	Duel.Advance(5.f);
+	TestEqual(TEXT("cooldown is over"), Duel.Eskil->GetCooldownRemaining(MilTags::Cooldown_Echo_Hale), 0.f, 0.01f);
+	TestTrue(TEXT("can be used again"), Duel.Eskil->TryActivateAbilityByTag(MilTags::Ability_Echo_Hale));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilEchoRunaTest, "Millennium.Echo.Runa", MIL_TEST_FLAGS)
+bool FMilEchoRunaTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	Duel.Eskil->GetAbilitySystemComponent()->SetNumericAttributeBase(UMilAttributeSet::GetHealthAttribute(), 40.f);
+	Duel.Eskil->PressAbility(MilTags::Ability_Echo_Runa);
+	TestTrue(TEXT("healing is active"), Duel.Eskil->HasStateTag(MilTags::Effect_Mend));
+
+	Duel.Advance(3.f);
+	const float Halfway = Duel.Eskil->GetHealth();
+	TestTrue(FString::Printf(TEXT("about half healed after half the time (%.1f)"), Halfway), Halfway > 58.f && Halfway < 68.f);
+
+	Duel.Advance(4.f);
+	const float Healed = Duel.Eskil->GetHealth();
+	TestTrue(FString::Printf(TEXT("45 health restored in total (%.1f)"), Healed), Healed > 80.5f && Healed <= 85.01f);
+	TestFalse(TEXT("healing has ended"), Duel.Eskil->HasStateTag(MilTags::Effect_Mend));
+
+	const float Remaining = Duel.Eskil->GetCooldownRemaining(MilTags::Cooldown_Echo_Runa);
+	TestTrue(FString::Printf(TEXT("cooldown is running (%.2f s left)"), Remaining), Remaining > 12.f && Remaining < 14.f);
+
+	// Healing never goes above the maximum.
+	Duel.Eskil->GetAbilitySystemComponent()->SetNumericAttributeBase(UMilAttributeSet::GetHealthAttribute(), 95.f);
+	Duel.Advance(14.f);
+	Duel.Eskil->PressAbility(MilTags::Ability_Echo_Runa);
+	Duel.Advance(7.f);
+	TestEqual(TEXT("healing stops at full health"), Duel.Eskil->GetHealth(), 100.f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilEchoSuppressedTest, "Millennium.Echo.Suppressed", MIL_TEST_FLAGS)
+bool FMilEchoSuppressedTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	UAbilitySystemComponent* System = Duel.Eskil->GetAbilitySystemComponent();
+	System->SetLooseGameplayTagCount(MilTags::State_EchoSuppressed, 1);
+	TestFalse(TEXT("Hale cannot be called while echoes are suppressed"), Duel.Eskil->TryActivateAbilityByTag(MilTags::Ability_Echo_Hale));
+	TestFalse(TEXT("Runa cannot be called while echoes are suppressed"), Duel.Eskil->TryActivateAbilityByTag(MilTags::Ability_Echo_Runa));
+	TestTrue(TEXT("the sword still works"), Duel.Eskil->TryActivateAbilityByTag(MilTags::Ability_Attack_Light));
+
+	System->SetLooseGameplayTagCount(MilTags::State_EchoSuppressed, 0);
+	TestTrue(TEXT("Hale works again"), Duel.Eskil->TryActivateAbilityByTag(MilTags::Ability_Echo_Hale));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilAttackTokenTest, "Millennium.AI.AttackTokens", MIL_TEST_FLAGS)
+bool FMilAttackTokenTest::RunTest(const FString& Parameters)
+{
+	FMilTestWorld Test;
+	UMilCombatDirector* Director = Test.World->GetSubsystem<UMilCombatDirector>();
+	if (!TestNotNull(TEXT("combat director exists"), Director))
+	{
+		return false;
+	}
+
+	AMilFootman* First = Test.SpawnFootman(FVector(0.f, 0.f, 100.f), 0.f, false);
+	AMilFootman* Second = Test.SpawnFootman(FVector(0.f, 300.f, 100.f), 0.f, false);
+	AMilFootman* Third = Test.SpawnFootman(FVector(0.f, 600.f, 100.f), 0.f, false);
+
+	Director->MaxTokens = 2;
+	TestTrue(TEXT("first attacker gets a token"), Director->RequestToken(First));
+	TestTrue(TEXT("second attacker gets a token"), Director->RequestToken(Second));
+	TestFalse(TEXT("third attacker has to wait"), Director->RequestToken(Third));
+	TestTrue(TEXT("asking again keeps the token"), Director->RequestToken(First));
+	TestEqual(TEXT("two tokens are out"), Director->GetActiveTokenCount(), 2);
+
+	Director->ReleaseToken(First);
+	TestTrue(TEXT("third attacker gets the freed token"), Director->RequestToken(Third));
+	TestFalse(TEXT("first attacker no longer holds one"), Director->HasToken(First));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilFootmanAITest, "Millennium.AI.FootmanAttacks", MIL_TEST_FLAGS)
+bool FMilFootmanAITest::RunTest(const FString& Parameters)
+{
+	FMilTestWorld Test;
+	AMilPlayerCharacter* Eskil = Test.SpawnPlayer(FVector(0.f, 0.f, 100.f));
+	AMilFootman* Footman = Test.SpawnFootman(FVector(900.f, 0.f, 100.f), 180.f, true);
+	if (!TestTrue(TEXT("characters spawned"), Eskil && Footman))
+	{
+		return false;
+	}
+	TestNotNull(TEXT("footman has an AI controller"), Footman->GetController());
+
+	const float StartDistance = FVector::Dist2D(Eskil->GetActorLocation(), Footman->GetActorLocation());
+
+	// Eskil stands still. The footman has to walk up and hit him.
+	float TimeToFirstHit = -1.f;
+	for (int32 Step = 0; Step < 80 && TimeToFirstHit < 0.f; ++Step)
+	{
+		Test.Advance(0.25f);
+		if (Eskil->GetHealth() < 100.f)
+		{
+			TimeToFirstHit = (Step + 1) * 0.25f;
+		}
+	}
+
+	const float EndDistance = FVector::Dist2D(Eskil->GetActorLocation(), Footman->GetActorLocation());
+	TestTrue(FString::Printf(TEXT("footman closed in (from %.0f to %.0f cm)"), StartDistance, EndDistance), EndDistance < 450.f);
+	TestTrue(FString::Printf(TEXT("footman hit Eskil (first hit after %.2f s)"), TimeToFirstHit), TimeToFirstHit > 0.f);
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

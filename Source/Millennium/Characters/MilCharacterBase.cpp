@@ -109,6 +109,12 @@ void AMilCharacterBase::SetupVisuals()
 		{
 			GetMesh()->SetAnimInstanceClass(AnimClass);
 		}
+		// The placeholder animations carry root motion that would override the
+		// movement of dodges and lunges. All movement is driven by code instead.
+		if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
+		{
+			AnimInstance->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
+		}
 	}
 	else
 	{
