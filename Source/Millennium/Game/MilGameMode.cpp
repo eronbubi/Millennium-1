@@ -3,10 +3,9 @@
 #include "Characters/MilCompanion.h"
 #include "Characters/MilEnemyCharacter.h"
 #include "Characters/MilPlayerCharacter.h"
-#include "Components/BillboardComponent.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "Engine/GameInstance.h"
 #include "Game/MilHUD.h"
 #include "Game/MilRunState.h"
 #include "Kismet/GameplayStatics.h"
@@ -40,6 +39,15 @@ AMilGameMode::AMilGameMode()
 	HUDClass = AMilHUD::StaticClass();
 }
 
+AMilStoryGameMode::AMilStoryGameMode()
+{
+	bSpawnWaves = false;
+	bUnlockAllEchoes = false;
+	bSpawnCompanion = false;
+	bUseCheckpoints = true;
+	StartQuestId = NAME_None;
+}
+
 void AMilGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
@@ -57,29 +65,49 @@ void AMilGameMode::StartPlay()
 {
 	Super::StartPlay();
 
-	if (UMilRunState* RunState = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMilRunState>() : nullptr)
+	UMilRunState* RunState = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMilRunState>() : nullptr;
+	AMilCharacterBase* Player = Cast<AMilCharacterBase>(UGameplayStatics::GetPlayerPawn(this, 0));
+
+	if (RunState && !StartQuestId.IsNone() && !RunState->GetQuestProgress(StartQuestId))
 	{
-		if (!StartQuestId.IsNone() && !RunState->GetQuestProgress(StartQuestId))
-		{
-			RunState->StartQuest(StartQuestId);
-		}
+		RunState->StartQuest(StartQuestId);
 	}
 
-	if (AMilCharacterBase* Player = Cast<AMilCharacterBase>(UGameplayStatics::GetPlayerPawn(this, 0)))
+	if (Player)
 	{
 		Player->OnDeath.AddUObject(this, &AMilGameMode::HandlePlayerDeath);
 
+		if (RunState && bUseCheckpoints)
+		{
+			const FString CurrentLevel = UGameplayStatics::GetCurrentLevelName(this, true);
+			FString CheckpointLevel;
+			FTransform CheckpointPlace;
+			if (RunState->GetCheckpoint(CheckpointLevel, CheckpointPlace) && CheckpointLevel == CurrentLevel)
+			{
+				// Returning after a death: stand where the checkpoint was set.
+				Player->SetActorLocationAndRotation(CheckpointPlace.GetLocation(), CheckpointPlace.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+				if (AController* PlayerController = Player->GetController())
+				{
+					PlayerController->SetControlRotation(FRotator(0.f, CheckpointPlace.Rotator().Yaw, 0.f));
+				}
+			}
+			else
+			{
+				// A new level: its start is the first checkpoint.
+				RunState->SetCheckpoint(CurrentLevel, Player->GetActorTransform());
+				RunState->SaveToSlot();
+			}
+
+			// Once Maren has joined, she is there whenever a level starts.
+			if (RunState->HasFlag(TEXT("met_maren")))
+			{
+				SpawnCompanion();
+			}
+		}
+
 		if (bSpawnCompanion)
 		{
-			const FRotator Facing(0.f, Player->GetActorRotation().Yaw, 0.f);
-			const FVector Place = Player->GetActorLocation() - Facing.Vector() * 260.f - FRotationMatrix(Facing).GetUnitAxis(EAxis::Y) * 140.f;
-
-			FActorSpawnParameters Params;
-			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-			if (AMilCompanion* Maren = GetWorld()->SpawnActor<AMilCompanion>(Place, Facing, Params))
-			{
-				Maren->Leader = Player;
-			}
+			SpawnCompanion();
 		}
 	}
 
@@ -100,6 +128,32 @@ int32 AMilGameMode::GetAliveEnemyCount() const
 		}
 	}
 	return Count;
+}
+
+AMilCompanion* AMilGameMode::SpawnCompanion()
+{
+	if (IsValid(Companion))
+	{
+		return Companion;
+	}
+
+	AMilCharacterBase* Player = Cast<AMilCharacterBase>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!Player)
+	{
+		return nullptr;
+	}
+
+	const FRotator Facing(0.f, Player->GetActorRotation().Yaw, 0.f);
+	const FVector Place = Player->GetActorLocation() - Facing.Vector() * 260.f - FRotationMatrix(Facing).GetUnitAxis(EAxis::Y) * 140.f;
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	Companion = GetWorld()->SpawnActor<AMilCompanion>(Place, Facing, Params);
+	if (Companion)
+	{
+		Companion->Leader = Player;
+	}
+	return Companion;
 }
 
 AMilEnemyCharacter* AMilGameMode::SpawnEnemy(TSubclassOf<AMilEnemyCharacter> EnemyClass, const FVector& Location, const FRotator& Rotation)
@@ -128,21 +182,47 @@ AMilEnemyCharacter* AMilGameMode::SpawnEnemy(TSubclassOf<AMilEnemyCharacter> Ene
 	return Enemy;
 }
 
+int32 AMilGameMode::SpawnEncounter(FName EncounterName)
+{
+	if (EncounterName.IsNone())
+	{
+		return 0;
+	}
+
+	int32 Spawned = 0;
+	for (TActorIterator<AMilEnemySpawnPoint> It(GetWorld()); It; ++It)
+	{
+		if (It->EncounterName == EncounterName && SpawnEnemy(It->EnemyClass, It->GetActorLocation(), It->GetActorRotation()))
+		{
+			++Spawned;
+		}
+	}
+
+	UE_LOG(LogMillennium, Log, TEXT("Encounter %s: %d enemies spawned."), *EncounterName.ToString(), Spawned);
+	return Spawned;
+}
+
 void AMilGameMode::SpawnWave()
 {
 	Enemies.RemoveAll([](const TObjectPtr<AMilEnemyCharacter>& Enemy) { return !IsValid(Enemy); });
 	++WaveNumber;
 
 	int32 Spawned = 0;
+	bool bHasWavePoints = false;
 	for (TActorIterator<AMilEnemySpawnPoint> It(GetWorld()); It; ++It)
 	{
+		if (!It->EncounterName.IsNone())
+		{
+			continue;
+		}
+		bHasWavePoints = true;
 		if (SpawnEnemy(It->EnemyClass, It->GetActorLocation(), It->GetActorRotation()))
 		{
 			++Spawned;
 		}
 	}
 
-	if (Spawned == 0)
+	if (!bHasWavePoints)
 	{
 		// No spawn points: line the enemies up in front of Eskil.
 		const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
@@ -184,5 +264,13 @@ void AMilGameMode::HandlePlayerDeath(AMilCharacterBase* Player)
 
 void AMilGameMode::RestartAfterDeath()
 {
+	if (bUseCheckpoints)
+	{
+		if (UMilRunState* RunState = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMilRunState>() : nullptr)
+		{
+			RunState->RestoreCheckpointSave();
+		}
+	}
+
 	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)), false);
 }

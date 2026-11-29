@@ -115,6 +115,9 @@ public:
 	 */
 	int32 NotifyEvent(FName Event, int32 Amount = 1);
 
+	/** True if the current objective of an active quest waits for this event. */
+	bool IsWaitingForEvent(FName Event) const;
+
 	bool IsQuestActive(FName QuestId) const;
 	bool IsQuestCompleted(FName QuestId) const;
 	const FMilQuestProgress* GetQuestProgress(FName QuestId) const;
@@ -138,6 +141,12 @@ public:
 
 	bool SaveToSlot(const FString& SlotName = DefaultSlot) const;
 	bool LoadFromSlot(const FString& SlotName = DefaultSlot);
+
+	/**
+	 * Goes back to the saved checkpoint after a death. Everything returns to
+	 * the saved state except the debt counter: it never forgets an echo use.
+	 */
+	bool RestoreCheckpointSave(const FString& SlotName = DefaultSlot);
 
 	bool SaveToMemory(TArray<uint8>& OutBytes) const;
 	bool LoadFromMemory(const TArray<uint8>& Bytes);

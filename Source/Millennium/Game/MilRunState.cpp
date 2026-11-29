@@ -126,6 +126,10 @@ int32 UMilRunState::NotifyEvent(FName Event, int32 Amount)
 			{
 				PendingDialogues.Add(Objective.CompleteDialogue);
 			}
+			if (!Objective.UnlockEcho.IsNone())
+			{
+				Data->UnlockedEchoes.AddUnique(Objective.UnlockEcho);
+			}
 			Progress.Count = 0;
 			++Progress.ObjectiveIndex;
 			if (Progress.ObjectiveIndex >= Quest->Objectives.Num())
@@ -143,6 +147,44 @@ int32 UMilRunState::NotifyEvent(FName Event, int32 Amount)
 		OnQuestChanged.Broadcast(QuestId);
 	}
 	return Changed.Num();
+}
+
+bool UMilRunState::IsWaitingForEvent(FName Event) const
+{
+	if (!StoryData || !Data || Event.IsNone())
+	{
+		return false;
+	}
+
+	for (const TPair<FName, FMilQuestProgress>& Entry : Data->Quests)
+	{
+		if (Entry.Value.bCompleted)
+		{
+			continue;
+		}
+		const FMilQuestDef* Quest = StoryData->FindQuest(Entry.Key);
+		if (Quest && Quest->Objectives.IsValidIndex(Entry.Value.ObjectiveIndex) && Quest->Objectives[Entry.Value.ObjectiveIndex].Event == Event)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool UMilRunState::RestoreCheckpointSave(const FString& SlotName)
+{
+	const int32 Debt = GetDebt();
+	const TMap<FName, int32> DebtByName = Data ? Data->EchoUsesByName : TMap<FName, int32>();
+
+	if (!LoadFromSlot(SlotName))
+	{
+		return false;
+	}
+
+	Data->TotalEchoUses = Debt;
+	Data->EchoUsesByName = DebtByName;
+	PendingDialogues.Reset();
+	return true;
 }
 
 bool UMilRunState::PopPendingDialogue(FName& OutDialogueId)

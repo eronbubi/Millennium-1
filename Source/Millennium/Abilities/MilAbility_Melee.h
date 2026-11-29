@@ -134,6 +134,26 @@ public:
 	UMilAbility_ZealotAttack();
 };
 
+/** Warden Osric: up to three heavy-handed swings in a row. */
+UCLASS()
+class MILLENNIUM_API UMilAbility_OsricCombo : public UMilAbility_Melee
+{
+	GENERATED_BODY()
+
+public:
+	UMilAbility_OsricCombo();
+};
+
+/** Warden Osric: a slow blow with long reach that breaks a guard. */
+UCLASS()
+class MILLENNIUM_API UMilAbility_OsricHeavy : public UMilAbility_Melee
+{
+	GENERATED_BODY()
+
+public:
+	UMilAbility_OsricHeavy();
+};
+
 /** Footman: two telegraphed swings. */
 UCLASS()
 class MILLENNIUM_API UMilAbility_FootmanLight : public UMilAbility_Melee

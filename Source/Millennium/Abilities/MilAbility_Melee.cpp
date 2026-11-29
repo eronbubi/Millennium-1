@@ -251,6 +251,30 @@ UMilAbility_ZealotAttack::UMilAbility_ZealotAttack()
 	Steps.Add(Second);
 }
 
+UMilAbility_OsricCombo::UMilAbility_OsricCombo()
+{
+	SetAssetTags(FGameplayTagContainer(MilTags::Ability_Attack_Light));
+
+	Steps.Add(MakeStep(MilAssets::AnimAttack1, 0.95f, 0.44f, 0.60f, 0.90f, 22.f, 20.f, 0.f));
+	Steps.Add(MakeStep(MilAssets::AnimAttack2, 0.95f, 0.44f, 0.60f, 0.90f, 22.f, 20.f, 0.f));
+	Steps.Add(MakeStep(MilAssets::AnimAttack3, 0.95f, 0.27f, 0.45f, 0.80f, 28.f, 26.f, 0.f));
+	for (FMilAttackStep& Step : Steps)
+	{
+		Step.Range = 205.f;
+	}
+}
+
+UMilAbility_OsricHeavy::UMilAbility_OsricHeavy()
+{
+	SetAssetTags(FGameplayTagContainer(MilTags::Ability_Attack_Heavy));
+
+	FMilAttackStep Step = MakeStep(MilAssets::AnimHeavyAttack, 0.9f, 0.63f, 0.78f, 0.97f, 45.f, 50.f, 0.f);
+	Step.Range = 230.f;
+	Step.LungeSpeed = 420.f;
+	Step.LungeDuration = 0.25f;
+	Steps.Add(Step);
+}
+
 UMilAbility_FootmanLight::UMilAbility_FootmanLight()
 {
 	SetAssetTags(FGameplayTagContainer(MilTags::Ability_Attack_Light));

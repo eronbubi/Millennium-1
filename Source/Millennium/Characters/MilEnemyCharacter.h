@@ -63,6 +63,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Story")
 	FName DeathEvent;
 
+	/** Bosses get a large health bar with their name on the HUD. */
+	UPROPERTY(EditAnywhere, Category = "Story")
+	bool bIsBoss = false;
+
 protected:
 	virtual void Die(AActor* Killer) override;
 };
@@ -78,6 +82,23 @@ class MILLENNIUM_API AMilZealot : public AMilEnemyCharacter
 
 public:
 	AMilZealot();
+
+protected:
+	virtual void GrantStartupAbilities() override;
+};
+
+/**
+ * Warden Osric, keeper of the shrine and boss of the first region. A footman
+ * grown old in the job: far tougher, chains three swings, blocks often and
+ * gives Eskil little room to breathe.
+ */
+UCLASS()
+class MILLENNIUM_API AMilWardenOsric : public AMilEnemyCharacter
+{
+	GENERATED_BODY()
+
+public:
+	AMilWardenOsric();
 
 protected:
 	virtual void GrantStartupAbilities() override;

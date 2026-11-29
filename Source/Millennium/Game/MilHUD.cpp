@@ -1,5 +1,6 @@
 #include "Game/MilHUD.h"
 
+#include "Characters/MilEnemyCharacter.h"
 #include "Characters/MilPlayerCharacter.h"
 #include "Core/MilGameplayTags.h"
 #include "Engine/Canvas.h"
@@ -85,6 +86,21 @@ void AMilHUD::DrawHUD()
 		{
 			const FVector Chest = Project(Character->GetActorLocation() + FVector(0.f, 0.f, 30.f));
 			DrawRect(ColorText, Chest.X - 4.f, Chest.Y - 4.f, 8.f, 8.f);
+		}
+	}
+
+	// Top centre: the boss, once he has noticed Eskil.
+	for (TActorIterator<AMilEnemyCharacter> It(GetWorld()); It; ++It)
+	{
+		const AMilEnemyCharacter* Boss = *It;
+		if (Boss->bIsBoss && !Boss->IsDead() && Boss->CombatTarget.IsValid())
+		{
+			const float BossWidth = 520.f;
+			const float BossX = (Width - BossWidth) * 0.5f;
+			DrawRect(ColorBack, BossX - 12.f, 58.f, BossWidth + 24.f, 64.f);
+			DrawLabel(Boss->DisplayName.ToString(), Width * 0.5f, 64.f, ColorSpeaker, 1.5f, true);
+			DrawBar(BossX, 100.f, BossWidth, 12.f, Boss->GetHealth() / FMath::Max(1.f, Boss->GetMaxHealth()), ColorEnemy, ColorBack);
+			break;
 		}
 	}
 

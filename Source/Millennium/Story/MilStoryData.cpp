@@ -172,6 +172,12 @@ bool UMilStoryData::AddFromJson(const FString& JsonText, FString& OutError)
 					{
 						Objective.CompleteDialogue = FName(*CompleteDialogue);
 					}
+
+					FString UnlockEcho;
+					if (ObjectiveObject->TryGetStringField(TEXT("on_complete_unlock_echo"), UnlockEcho) && !UnlockEcho.IsEmpty())
+					{
+						Objective.UnlockEcho = FName(*UnlockEcho);
+					}
 					Quest.Objectives.Add(Objective);
 				}
 			}

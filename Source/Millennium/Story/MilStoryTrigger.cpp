@@ -4,9 +4,11 @@
 #include "Components/BoxComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Game/MilGameMode.h"
 #include "Game/MilRunState.h"
 #include "Kismet/GameplayStatics.h"
 #include "Story/MilDialoguePlayer.h"
+#include "TimerManager.h"
 
 AMilStoryTrigger::AMilStoryTrigger()
 {
@@ -24,42 +26,88 @@ AMilStoryTrigger::AMilStoryTrigger()
 void AMilStoryTrigger::BeginPlay()
 {
 	Super::BeginPlay();
-	Box->OnComponentBeginOverlap.AddDynamic(this, &AMilStoryTrigger::HandleOverlap);
+
+	// Polling instead of overlap events: a trigger may have to wait for its
+	// conditions while Eskil already stands inside it.
+	GetWorldTimerManager().SetTimer(CheckTimer, this, &AMilStoryTrigger::CheckForVisitor, 0.25f, true);
 }
 
-void AMilStoryTrigger::HandleOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+FName AMilStoryTrigger::GetFiredFlag() const
 {
-	if (Cast<AMilPlayerCharacter>(OtherActor))
+	return FName(*FString::Printf(TEXT("trigger_%s"), *GetName()));
+}
+
+bool AMilStoryTrigger::CanFire(const UMilRunState* RunState) const
+{
+	if (bFired)
 	{
-		Fire(OtherActor);
+		return false;
+	}
+	if (!RunState)
+	{
+		return true;
+	}
+	if (RunState->HasFlag(GetFiredFlag()))
+	{
+		return false;
+	}
+	if (!RequiredFlag.IsNone() && !RunState->HasFlag(RequiredFlag))
+	{
+		return false;
+	}
+	// A quest event is only reported when a quest is waiting for it, unless
+	// this trigger starts that quest itself.
+	if (!EventName.IsNone() && StartQuestId.IsNone() && !RunState->IsWaitingForEvent(EventName))
+	{
+		return false;
+	}
+	return true;
+}
+
+void AMilStoryTrigger::CheckForVisitor()
+{
+	if (bFired)
+	{
+		GetWorldTimerManager().ClearTimer(CheckTimer);
+		return;
+	}
+
+	TArray<AActor*> Visitors;
+	Box->GetOverlappingActors(Visitors, AMilPlayerCharacter::StaticClass());
+	if (Visitors.Num() > 0)
+	{
+		Fire(Visitors[0]);
 	}
 }
 
 bool AMilStoryTrigger::Fire(AActor* Visitor)
 {
-	if (bOnce && bFired)
-	{
-		return false;
-	}
-
 	UWorld* World = GetWorld();
 	UMilRunState* RunState = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UMilRunState>() : nullptr;
 
-	// A trigger that already fired in this playthrough stays silent after a reload.
-	const FName FiredFlag = bOnce ? FName(*FString::Printf(TEXT("trigger_%s"), *GetName())) : NAME_None;
-	if (RunState && !FiredFlag.IsNone())
+	if (!CanFire(RunState))
 	{
-		if (RunState->HasFlag(FiredFlag))
+		// Fired in an earlier attempt of this playthrough: stay silent.
+		if (RunState && RunState->HasFlag(GetFiredFlag()))
 		{
 			bFired = true;
-			return false;
 		}
-		RunState->SetFlag(FiredFlag);
+		return false;
 	}
-	bFired = true;
 
 	if (RunState)
 	{
+		// The checkpoint is saved before anything else happens, so that
+		// returning to it runs this trigger again.
+		if (bCheckpoint)
+		{
+			const FTransform Place = Visitor ? Visitor->GetActorTransform() : GetActorTransform();
+			RunState->SetCheckpoint(UGameplayStatics::GetCurrentLevelName(this, true), Place);
+			RunState->SaveToSlot();
+		}
+
+		RunState->SetFlag(GetFiredFlag());
+
 		if (!UnlockEchoName.IsNone())
 		{
 			RunState->UnlockEcho(UnlockEchoName);
@@ -76,19 +124,29 @@ bool AMilStoryTrigger::Fire(AActor* Visitor)
 		{
 			RunState->NotifyEvent(EventName);
 		}
-		if (bCheckpoint)
-		{
-			const FTransform Place = Visitor ? Visitor->GetActorTransform() : GetActorTransform();
-			RunState->SetCheckpoint(UGameplayStatics::GetCurrentLevelName(this, true), Place);
-			RunState->SaveToSlot();
-		}
 	}
+	bFired = true;
 
-	if (!DialogueId.IsNone() && World)
+	if (World)
 	{
-		if (UMilDialoguePlayer* Dialogue = World->GetSubsystem<UMilDialoguePlayer>())
+		if (AMilGameMode* GameMode = World->GetAuthGameMode<AMilGameMode>())
 		{
-			Dialogue->StartDialogue(DialogueId);
+			if (!SpawnEncounter.IsNone())
+			{
+				GameMode->SpawnEncounter(SpawnEncounter);
+			}
+			if (bSpawnCompanion)
+			{
+				GameMode->SpawnCompanion();
+			}
+		}
+
+		if (!DialogueId.IsNone())
+		{
+			if (UMilDialoguePlayer* Dialogue = World->GetSubsystem<UMilDialoguePlayer>())
+			{
+				Dialogue->StartDialogue(DialogueId);
+			}
 		}
 	}
 

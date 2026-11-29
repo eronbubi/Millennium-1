@@ -66,6 +66,7 @@ private:
 	double NextTargetSearchTime = 0.0;
 
 	FGameplayTag CurrentAttackTag;
+	int32 LastSeenAttackStep = 0;
 	bool bReactedToAttack = false;
 
 	TWeakObjectPtr<AMilCharacterBase> CachedTarget;

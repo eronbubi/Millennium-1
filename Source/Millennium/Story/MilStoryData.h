@@ -39,6 +39,9 @@ struct FMilObjectiveDef
 
 	/** Dialogue that plays when the objective is completed. Optional. */
 	FName CompleteDialogue;
+
+	/** Echo Eskil remembers when the objective is completed, e.g. "Hale". Optional. */
+	FName UnlockEcho;
 };
 
 /** A quest: objectives that have to be completed in order. */

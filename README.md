@@ -34,7 +34,13 @@ Code kompilieren:
 .\Tools\Build.ps1
 ```
 
-Danach `Millennium.uproject` mit Unreal Engine 5.8 öffnen.
+Spielen, ohne den Editor zu öffnen:
+
+```powershell
+.\Tools\Play.ps1
+```
+
+Zum Bearbeiten `Millennium.uproject` mit Unreal Engine 5.8 öffnen.
 
 ## Ordner
 

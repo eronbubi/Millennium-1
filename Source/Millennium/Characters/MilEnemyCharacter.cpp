@@ -80,6 +80,40 @@ void AMilZealot::GrantStartupAbilities()
 	GrantAbility(UMilAbility_ZealotAttack::StaticClass(), MilTags::Ability_Attack_Light);
 }
 
+AMilWardenOsric::AMilWardenOsric()
+{
+	DisplayName = FText::FromString(TEXT("Warden Osric"));
+	DeathEvent = TEXT("kill_osric");
+	bIsBoss = true;
+	RightHandMeshPath = MilAssets::SwordMesh;
+	LeftHandMeshPath = MilAssets::ShieldMesh;
+
+	StartMaxHealth = 260.f;
+	StartMaxStamina = 120.f;
+	StartMaxPoise = 70.f;
+	WalkSpeed = 340.f;
+
+	// A head taller than his men. The mesh scales around the feet.
+	GetMesh()->SetRelativeScale3D(FVector(1.1f));
+
+	AttackRange = 180.f;
+	HoldDistance = 400.f;
+	HeavyAttackChance = 0.4f;
+	ComboChance = 0.75f;
+	BlockChance = 0.6f;
+	BlockHoldTime = 1.1f;
+	RecoverTimeMin = 0.8f;
+	RecoverTimeMax = 1.5f;
+	bCanBlock = true;
+}
+
+void AMilWardenOsric::GrantStartupAbilities()
+{
+	GrantAbility(UMilAbility_OsricCombo::StaticClass(), MilTags::Ability_Attack_Light);
+	GrantAbility(UMilAbility_OsricHeavy::StaticClass(), MilTags::Ability_Attack_Heavy);
+	GrantAbility(UMilAbility_Block::StaticClass(), MilTags::Ability_Block);
+}
+
 AMilFootman::AMilFootman()
 {
 	DisplayName = FText::FromString(TEXT("Footman"));

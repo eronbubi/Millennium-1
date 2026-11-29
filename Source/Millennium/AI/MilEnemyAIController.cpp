@@ -1,6 +1,7 @@
 #include "AI/MilEnemyAIController.h"
 
 #include "AI/MilCombatDirector.h"
+#include "Abilities/MilAbility_Melee.h"
 #include "Abilities/MilGameplayAbility.h"
 #include "Characters/MilEnemyCharacter.h"
 #include "Core/MilGameplayTags.h"
@@ -94,6 +95,7 @@ void AMilEnemyAIController::StartAttack(AMilEnemyCharacter& Self)
 	}
 
 	SetState(EMilAIState::Attack);
+	LastSeenAttackStep = 0;
 
 	if (!bHeavy && FMath::FRand() < Self.ComboChance)
 	{
@@ -262,6 +264,18 @@ void AMilEnemyAIController::Tick(float DeltaSeconds)
 			ReleaseToken(*Self);
 			SetState(EMilAIState::Recover);
 			StateDuration = FMath::FRandRange(Self->RecoverTimeMin, Self->RecoverTimeMax);
+		}
+		else if (const UMilAbility_Melee* Attack = Cast<UMilAbility_Melee>(Self->GetActiveAbility(CurrentAttackTag)))
+		{
+			// Each new swing of a combo gets its own roll for a follow-up.
+			if (Attack->GetCurrentStep() > LastSeenAttackStep)
+			{
+				LastSeenAttackStep = Attack->GetCurrentStep();
+				if (FMath::FRand() < Self->ComboChance)
+				{
+					Self->GetActiveAbility(CurrentAttackTag)->InputPressedWhileActive();
+				}
+			}
 		}
 		break;
 

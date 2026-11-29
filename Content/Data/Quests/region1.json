@@ -7,7 +7,7 @@
       "objectives": [
         { "id": "leave_tomb", "text": "Leave the tomb" },
         { "id": "reach_courtyard", "text": "Find a way out of the shrine" },
-        { "id": "defeat_guards", "text": "Defeat the shrine guards", "event": "kill_footman", "count": 3, "on_complete_dialogue": "r1_memory_hale" },
+        { "id": "defeat_guards", "text": "Defeat the shrine guards", "event": "kill_enemy", "count": 3, "on_complete_dialogue": "r1_memory_hale", "on_complete_unlock_echo": "Hale" },
         { "id": "meet_maren", "text": "Speak to the pilgrim" },
         { "id": "defeat_osric", "text": "Defeat Warden Osric", "event": "kill_osric", "on_complete_dialogue": "r1_osric_defeat" }
       ]

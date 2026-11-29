@@ -6,6 +6,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Game/MilRunState.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Story/MilDialoguePlayer.h"
@@ -26,7 +27,7 @@ namespace
 	  "quests": [
 	    { "id": "main", "title": "The Unfallen", "objectives": [
 	        { "id": "leave_tomb", "text": "Leave the tomb" },
-	        { "id": "guards", "text": "Defeat the guards", "event": "kill_footman", "count": 3, "on_complete_dialogue": "greeting" },
+	        { "id": "guards", "text": "Defeat the guards", "event": "kill_footman", "count": 3, "on_complete_dialogue": "greeting", "on_complete_unlock_echo": "Hale" },
 	        { "id": "osric", "text": "Defeat Warden Osric", "event": "kill_osric" }
 	    ] },
 	    { "id": "side", "title": "The Shieldbearer's Stone", "type": "side", "objectives": [
@@ -142,6 +143,9 @@ bool FMilQuestProgressTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("tracker title"), Title.ToString(), FString(TEXT("The Unfallen")));
 	TestEqual(TEXT("tracker shows the first objective"), Objective.ToString(), FString(TEXT("Leave the tomb")));
 
+	TestTrue(TEXT("the quest waits for its current event"), Run->IsWaitingForEvent(TEXT("leave_tomb")));
+	TestFalse(TEXT("the quest does not wait for a later event yet"), Run->IsWaitingForEvent(TEXT("kill_osric")));
+
 	TestEqual(TEXT("an unrelated event changes nothing"), Run->NotifyEvent(TEXT("kill_footman")), 0);
 	TestEqual(TEXT("the right event advances the quest"), Run->NotifyEvent(TEXT("leave_tomb")), 1);
 
@@ -155,9 +159,11 @@ bool FMilQuestProgressTest::RunTest(const FString& Parameters)
 
 	FName Pending;
 	TestFalse(TEXT("no dialogue before the objective is done"), Run->PopPendingDialogue(Pending));
+	TestFalse(TEXT("no echo before the objective is done"), Run->IsEchoUnlocked(TEXT("Hale")));
 	Run->NotifyEvent(TEXT("kill_footman"));
 	TestTrue(TEXT("completed objective queues its dialogue"), Run->PopPendingDialogue(Pending));
 	TestEqual(TEXT("queued dialogue id"), Pending, FName(TEXT("greeting")));
+	TestTrue(TEXT("completed objective unlocks its echo"), Run->IsEchoUnlocked(TEXT("Hale")));
 
 	// A side quest never pushes the main quest out of the tracker.
 	Run->StartQuest(TEXT("side"));
@@ -221,6 +227,37 @@ bool FMilSaveRoundTripTest::RunTest(const FString& Parameters)
 	Loaded->ResetRun();
 	TestEqual(TEXT("a new playthrough starts without debt"), Loaded->GetDebt(), 0);
 	TestFalse(TEXT("a new playthrough has no quests"), Loaded->IsQuestActive(TEXT("main")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilCheckpointTest, "Millennium.Story.CheckpointKeepsDebt", MIL_STORY_TEST_FLAGS)
+bool FMilCheckpointTest::RunTest(const FString& Parameters)
+{
+	const FString Slot = TEXT("Millennium_AutomationTest");
+
+	UGameInstance* GameInstance = MakeGameInstance();
+	UMilRunState* Run = NewObject<UMilRunState>(GameInstance);
+	Run->SetStoryData(MakeSampleStory(GameInstance));
+
+	Run->StartQuest(TEXT("main"));
+	Run->RecordEchoUse(TEXT("Hale"));
+	TestTrue(TEXT("checkpoint is saved to disk"), Run->SaveToSlot(Slot));
+
+	// After the checkpoint Eskil gets further, calls two more echoes and dies.
+	Run->NotifyEvent(TEXT("leave_tomb"));
+	Run->SetFlag(TEXT("after_checkpoint"));
+	Run->RecordEchoUse(TEXT("Hale"));
+	Run->RecordEchoUse(TEXT("Runa"));
+
+	TestTrue(TEXT("checkpoint is restored from disk"), Run->RestoreCheckpointSave(Slot));
+
+	const FMilQuestProgress* Progress = Run->GetQuestProgress(TEXT("main"));
+	TestTrue(TEXT("quest progress goes back to the checkpoint"), Progress && Progress->ObjectiveIndex == 0);
+	TestFalse(TEXT("flags set after the checkpoint are gone"), Run->HasFlag(TEXT("after_checkpoint")));
+	TestEqual(TEXT("the debt counter keeps every echo use"), Run->GetDebt(), 3);
+	TestEqual(TEXT("uses per echo are kept"), Run->GetEchoUses(TEXT("Hale")), 2);
+
+	UGameplayStatics::DeleteGameInSlot(Slot, 0);
 	return true;
 }
 

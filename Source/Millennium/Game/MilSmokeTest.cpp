@@ -16,9 +16,6 @@
 
 namespace
 {
-	/** Moments at which a screenshot is taken, in seconds after the test started. */
-	const float ShotTimes[] = { 4.f, 8.f, 12.f, 17.f, 22.f };
-
 	/** Seconds before the bot starts, so the level and the first shaders are ready. */
 	const float WarmUp = 3.f;
 
@@ -72,7 +69,9 @@ void AMilSmokeTestDriver::Tick(float DeltaSeconds)
 	Elapsed += DeltaSeconds;
 	BindNewCharacters();
 
-	if (NextShotIndex < UE_ARRAY_COUNT(ShotTimes) && Elapsed >= ShotTimes[NextShotIndex])
+	// Three early screenshots, then one every ten seconds.
+	const float NextShotTime = NextShotIndex < 3 ? 4.f * (NextShotIndex + 1) : 12.f + 10.f * (NextShotIndex - 2);
+	if (NextShotIndex < 40 && Elapsed >= NextShotTime)
 	{
 		TakeShot(FString::Printf(TEXT("%02d"), NextShotIndex + 1));
 		++NextShotIndex;
@@ -125,8 +124,14 @@ void AMilSmokeTestDriver::DriveBot(AMilPlayerCharacter& Eskil)
 	}
 	if (!Target)
 	{
-		// Between two waves.
-		Eskil.InputMove(FVector2D::ZeroVector);
+		// Nothing to fight: walk on. Levels run along +X with their doors on
+		// the centre line, so the bot heads that way and drifts back to Y = 0.
+		if (AController* BotController = Eskil.GetController())
+		{
+			BotController->SetControlRotation(FRotator(-10.f, 0.f, 0.f));
+		}
+		const float Sideways = FMath::Clamp(-Eskil.GetActorLocation().Y / 200.f, -1.f, 1.f);
+		Eskil.InputMove(FVector2D(Sideways, 1.f));
 		return;
 	}
 
@@ -284,6 +289,16 @@ void AMilSmokeTestDriver::WriteSummary(const AMilPlayerCharacter* Eskil)
 			Debt = RunState->GetDebt();
 			HaleUses = RunState->GetEchoUses(TEXT("Hale"));
 			RunaUses = RunState->GetEchoUses(TEXT("Runa"));
+
+			FText QuestTitle;
+			FText QuestObjective;
+			const bool bHasQuest = RunState->GetTrackedQuest(QuestTitle, QuestObjective);
+			UE_LOG(LogMillennium, Display,
+				TEXT("MIL_SMOKE story x=%.0f quest=\"%s\" objective=\"%s\" hale_unlocked=%d runa_unlocked=%d met_maren=%d main_quest_done=%d"),
+				Eskil ? Eskil->GetActorLocation().X : 0.f,
+				bHasQuest ? *QuestTitle.ToString() : TEXT("none"), bHasQuest ? *QuestObjective.ToString() : TEXT("none"),
+				RunState->IsEchoUnlocked(TEXT("Hale")) ? 1 : 0, RunState->IsEchoUnlocked(TEXT("Runa")) ? 1 : 0,
+				RunState->HasFlag(TEXT("met_maren")) ? 1 : 0, RunState->IsQuestCompleted(TEXT("r1_main")) ? 1 : 0);
 		}
 	}
 

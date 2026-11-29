@@ -251,31 +251,23 @@ def spawn_box(actor_subsystem, cube, material, location, scale, label):
     return actor
 
 
-def build_level(props):
+def open_fresh_level(map_path):
+    """Opens the level at map_path with all of its actors removed, creating it if needed."""
     level_subsystem = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actor_subsystem = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
-    if unreal.EditorAssetLibrary.does_asset_exist(MAP_PATH):
-        level_subsystem.load_level(MAP_PATH)
+    if unreal.EditorAssetLibrary.does_asset_exist(map_path):
+        level_subsystem.load_level(map_path)
         for actor in actor_subsystem.get_all_level_actors():
             if not isinstance(actor, (unreal.WorldSettings, unreal.Brush)):
                 actor_subsystem.destroy_actor(actor)
     else:
-        level_subsystem.new_level(MAP_PATH)
+        level_subsystem.new_level(map_path)
+    return level_subsystem, actor_subsystem
 
-    cube = unreal.load_asset("/Engine/BasicShapes/Cube")
-    grid = unreal.load_asset("/Engine/EngineMaterials/WorldGridMaterial")
 
-    # Arena: 60 m square floor with low walls.
-    half = 3000.0
-    spawn_box(actor_subsystem, cube, grid, (0.0, 0.0, -50.0), (half * 2.0 / 100.0, half * 2.0 / 100.0, 1.0), "Floor")
-    wall_height = 300.0
-    for index, (x, y, sx, sy) in enumerate((
-            (half, 0.0, 1.0, half * 2.0 / 100.0), (-half, 0.0, 1.0, half * 2.0 / 100.0),
-            (0.0, half, half * 2.0 / 100.0, 1.0), (0.0, -half, half * 2.0 / 100.0, 1.0))):
-        spawn_box(actor_subsystem, cube, grid, (x, y, wall_height / 2.0), (sx, sy, wall_height / 100.0), "Wall_%d" % index)
-
-    # Lighting: low sun, sky, fog.
+def add_lighting(actor_subsystem):
+    """Low sun, sky, clouds and fog: the outdoor lighting shared by the graybox levels."""
     sun = spawn(actor_subsystem, unreal.DirectionalLight, (0.0, 0.0, 800.0), yaw=35.0, pitch=-38.0, label="Sun")
     sun_component = sun.light_component
     sun_component.set_mobility(unreal.ComponentMobility.MOVABLE)
@@ -293,6 +285,41 @@ def build_level(props):
     fog = spawn(actor_subsystem, unreal.ExponentialHeightFog, (0.0, 0.0, 0.0), label="Fog")
     fog.component.set_editor_property("fog_density", 0.012)
 
+
+def story_trigger(actor_subsystem, label, location, extent, **properties):
+    """Places a story trigger. Properties are the editor names of AMilStoryTrigger's fields."""
+    trigger = spawn(actor_subsystem, unreal.MilStoryTrigger, location, label=label)
+    trigger.get_component_by_class(unreal.BoxComponent).set_box_extent(unreal.Vector(*extent))
+    for name, value in properties.items():
+        trigger.set_editor_property(name, value)
+    return trigger
+
+
+def enemy_spawn(actor_subsystem, label, enemy_class, location, encounter=None):
+    point = spawn(actor_subsystem, unreal.MilEnemySpawnPoint, location, yaw=180.0, label=label)
+    point.set_editor_property("enemy_class", enemy_class)
+    if encounter:
+        point.set_editor_property("encounter_name", encounter)
+    return point
+
+
+def build_level(props):
+    level_subsystem, actor_subsystem = open_fresh_level(MAP_PATH)
+
+    cube = unreal.load_asset("/Engine/BasicShapes/Cube")
+    grid = unreal.load_asset("/Engine/EngineMaterials/WorldGridMaterial")
+
+    # Arena: 60 m square floor with low walls.
+    half = 3000.0
+    spawn_box(actor_subsystem, cube, grid, (0.0, 0.0, -50.0), (half * 2.0 / 100.0, half * 2.0 / 100.0, 1.0), "Floor")
+    wall_height = 300.0
+    for index, (x, y, sx, sy) in enumerate((
+            (half, 0.0, 1.0, half * 2.0 / 100.0), (-half, 0.0, 1.0, half * 2.0 / 100.0),
+            (0.0, half, half * 2.0 / 100.0, 1.0), (0.0, -half, half * 2.0 / 100.0, 1.0))):
+        spawn_box(actor_subsystem, cube, grid, (x, y, wall_height / 2.0), (sx, sy, wall_height / 100.0), "Wall_%d" % index)
+
+    add_lighting(actor_subsystem)
+
     # Eskil starts at one end, the Order at the other.
     spawn(actor_subsystem, unreal.PlayerStart, (-900.0, 0.0, 110.0), yaw=0.0, label="PlayerStart")
     # Two footmen in the middle, a zealot on each wing.
@@ -303,13 +330,10 @@ def build_level(props):
         ("Zealot", unreal.MilZealot, 780.0, 520.0),
     )
     for index, (kind, enemy_class, x, y) in enumerate(enemy_spawns):
-        point = spawn(actor_subsystem, unreal.MilEnemySpawnPoint, (x, y, 20.0), yaw=180.0, label="EnemySpawn_%d_%s" % (index, kind))
-        point.set_editor_property("enemy_class", enemy_class)
+        enemy_spawn(actor_subsystem, "EnemySpawn_%d_%s" % (index, kind), enemy_class, (x, y, 20.0))
 
     # A gate Eskil walks through on his way to the enemies: starts the first lines.
-    gate = spawn(actor_subsystem, unreal.MilStoryTrigger, (-550.0, 0.0, 150.0), label="Story_Intro")
-    gate.set_editor_property("dialogue_id", "graybox_intro")
-    gate.get_component_by_class(unreal.BoxComponent).set_box_extent(unreal.Vector(120.0, 1500.0, 200.0))
+    story_trigger(actor_subsystem, "Story_Intro", (-550.0, 0.0, 150.0), (120.0, 1500.0, 200.0), dialogue_id="graybox_intro")
 
     # A ring of graves around the fighting ground, facing inwards.
     marker = next((prop for prop in props if prop.get_name() == "SM_GraveMarker"), None)
@@ -328,6 +352,114 @@ def build_level(props):
 
     level_subsystem.save_current_level()
     report("level %s actors=%d grave_markers=%d" % (MAP_PATH, len(actor_subsystem.get_all_level_actors()), marker_count))
+
+
+# --- Shrine level: graybox of the vertical slice -----------------------------
+
+SHRINE_MAP_PATH = "/Game/Maps/L_Shrine"
+
+
+def build_shrine_level(props):
+    """The first region as a graybox: tomb, shrine hall, courtyard, gate court.
+
+    The level runs along +X with every door on the centre line. Story triggers
+    walk Eskil through the scenes of the vertical slice in order.
+    """
+    level_subsystem, actor_subsystem = open_fresh_level(SHRINE_MAP_PATH)
+
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    world.get_world_settings().set_editor_property("default_game_mode", unreal.MilStoryGameMode)
+
+    cube = unreal.load_asset("/Engine/BasicShapes/Cube")
+    grid = unreal.load_asset("/Engine/EngineMaterials/WorldGridMaterial")
+    stone = unreal.load_asset(MATERIAL_DIR + "/M_GraveStone")
+    marker = next((prop for prop in props if prop.get_name() == "SM_GraveMarker"), None)
+
+    wall_height = 350.0
+    thickness = 50.0
+
+    def box(label, center, size, material=grid):
+        return spawn_box(actor_subsystem, cube, material, center,
+                         (size[0] / 100.0, size[1] / 100.0, size[2] / 100.0), label)
+
+    def wall_x(label, x, y_from, y_to):
+        """A wall across the level at x, from y_from to y_to."""
+        box(label, (x, (y_from + y_to) / 2.0, wall_height / 2.0), (thickness, abs(y_to - y_from), wall_height))
+
+    def wall_y(label, y, x_from, x_to):
+        """A wall along the level at y, from x_from to x_to."""
+        box(label, ((x_from + x_to) / 2.0, y, wall_height / 2.0), (abs(x_to - x_from), thickness, wall_height))
+
+    def doorway(label, x, half_width, half_gap):
+        """A wall across the level at x with a door on the centre line."""
+        wall_x(label + "_L", x, -half_width, -half_gap)
+        wall_x(label + "_R", x, half_gap, half_width)
+
+    box("Floor", (3700.0, 0.0, -50.0), (8200.0, 3200.0, 100.0))
+
+    # Tomb chamber: x 0-800.
+    wall_x("Tomb_Back", 0.0, -300.0, 300.0)
+    wall_y("Tomb_Left", -300.0, 0.0, 800.0)
+    wall_y("Tomb_Right", 300.0, 0.0, 800.0)
+    doorway("Tomb_Door", 800.0, 300.0, 110.0)
+    box("Sarcophagus", (110.0, 0.0, 35.0), (120.0, 240.0, 70.0), stone)
+
+    # Shrine hall: x 800-2600.
+    wall_y("Hall_Left", -450.0, 800.0, 2600.0)
+    wall_y("Hall_Right", 450.0, 800.0, 2600.0)
+    wall_x("Hall_Front_L", 800.0, -450.0, -300.0)
+    wall_x("Hall_Front_R", 800.0, 300.0, 450.0)
+    doorway("Hall_Door", 2600.0, 450.0, 220.0)
+
+    # Courtyard: x 2600-5200.
+    wall_y("Court_Left", -1300.0, 2600.0, 5200.0)
+    wall_y("Court_Right", 1300.0, 2600.0, 5200.0)
+    wall_x("Court_Front_L", 2600.0, -1300.0, -450.0)
+    wall_x("Court_Front_R", 2600.0, 450.0, 1300.0)
+    doorway("Court_Door", 5200.0, 1300.0, 260.0)
+
+    # Gate court, where the Warden waits: x 5200-7400.
+    wall_y("Gate_Left", -1000.0, 5200.0, 7400.0)
+    wall_y("Gate_Right", 1000.0, 5200.0, 7400.0)
+    wall_x("Gate_End", 7400.0, -1000.0, 1000.0)
+
+    add_lighting(actor_subsystem)
+
+    spawn(actor_subsystem, unreal.PlayerStart, (260.0, 0.0, 110.0), yaw=0.0, label="PlayerStart")
+
+    # The scenes of the slice, in the order Eskil walks through them.
+    story_trigger(actor_subsystem, "Story_Awakening", (480.0, 0.0, 150.0), (80.0, 280.0, 200.0),
+                  dialogue_id="r1_awakening", start_quest_id="r1_main")
+    story_trigger(actor_subsystem, "Story_LeaveTomb", (920.0, 0.0, 150.0), (60.0, 420.0, 200.0),
+                  event_name="leave_tomb")
+    story_trigger(actor_subsystem, "Story_Pilgrims", (1600.0, 0.0, 150.0), (80.0, 440.0, 200.0),
+                  dialogue_id="r1_pilgrims")
+    story_trigger(actor_subsystem, "Story_Courtyard", (2740.0, 0.0, 150.0), (80.0, 700.0, 200.0),
+                  event_name="reach_courtyard", dialogue_id="r1_guards", spawn_encounter="guards")
+
+    enemy_spawn(actor_subsystem, "Guard_Footman", unreal.MilFootman, (3900.0, 0.0, 20.0), "guards")
+    enemy_spawn(actor_subsystem, "Guard_Zealot_L", unreal.MilZealot, (3700.0, -480.0, 20.0), "guards")
+    enemy_spawn(actor_subsystem, "Guard_Zealot_R", unreal.MilZealot, (3700.0, 480.0, 20.0), "guards")
+
+    story_trigger(actor_subsystem, "Story_Maren", (4450.0, 0.0, 150.0), (120.0, 1250.0, 200.0),
+                  event_name="meet_maren", flag_name="met_maren", dialogue_id="r1_maren_meet", spawn_companion=True)
+    story_trigger(actor_subsystem, "Story_Runa", (4950.0, 0.0, 150.0), (80.0, 1250.0, 200.0),
+                  required_flag="met_maren", dialogue_id="r1_memory_runa", unlock_echo_name="Runa")
+
+    # Side quest: Hale's grave at the edge of the courtyard.
+    if marker:
+        grave = spawn(actor_subsystem, unreal.StaticMeshActor, (3900.0, -1180.0, 0.0), yaw=90.0, label="Grave_Hale")
+        grave.static_mesh_component.set_static_mesh(marker)
+    story_trigger(actor_subsystem, "Story_HaleGrave", (3900.0, -1000.0, 150.0), (220.0, 180.0, 200.0),
+                  required_flag="met_maren", start_quest_id="r1_side_hale", event_name="find_hale_grave")
+
+    # The Warden. The checkpoint sits at the door so a death leads back here.
+    story_trigger(actor_subsystem, "Story_Osric", (5420.0, 0.0, 150.0), (80.0, 950.0, 200.0),
+                  dialogue_id="r1_osric_intro", spawn_encounter="osric", checkpoint=True)
+    enemy_spawn(actor_subsystem, "Boss_Osric", unreal.MilWardenOsric, (6800.0, 0.0, 20.0), "osric")
+
+    level_subsystem.save_current_level()
+    report("level %s actors=%d" % (SHRINE_MAP_PATH, len(actor_subsystem.get_all_level_actors())))
 
 
 # --- Animation timing --------------------------------------------------------
@@ -421,6 +553,11 @@ def main():
         build_level(props)
     except Exception as error:
         report("FAILED level: %r" % (error,))
+
+    try:
+        build_shrine_level(props)
+    except Exception as error:
+        report("FAILED shrine level: %r" % (error,))
 
     report("done")
 
