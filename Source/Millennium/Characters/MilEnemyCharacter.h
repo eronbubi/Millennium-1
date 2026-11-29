@@ -1,0 +1,77 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Characters/MilCharacterBase.h"
+#include "MilEnemyCharacter.generated.h"
+
+/**
+ * Base of the warriors of the Unfallen Order. Holds the values the AI
+ * controller needs to fight; subclasses set them per enemy type.
+ */
+UCLASS(Abstract)
+class MILLENNIUM_API AMilEnemyCharacter : public AMilCharacterBase
+{
+	GENERATED_BODY()
+
+public:
+	AMilEnemyCharacter();
+
+	virtual void FaceAttackDirection() override;
+
+	/** The character this enemy is fighting. Set by its AI controller. */
+	TWeakObjectPtr<AMilCharacterBase> CombatTarget;
+
+	/** Distance at which the enemy notices Eskil. */
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float AggroRange = 2400.f;
+
+	/** Distance from which a swing can connect. */
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float AttackRange = 165.f;
+
+	/** Distance the enemy keeps while it waits for its turn. */
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float HoldDistance = 430.f;
+
+	/** Chance to pick the heavy attack instead of the light one. */
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float HeavyAttackChance = 0.3f;
+
+	/** Chance to follow a light swing with the next one. */
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float ComboChance = 0.55f;
+
+	/** Chance to raise the guard when Eskil starts an attack nearby. */
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float BlockChance = 0.45f;
+
+	/** Seconds the guard stays up after a block reaction. */
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float BlockHoldTime = 0.9f;
+
+	/** Pause after an attack, picked between Min and Max. */
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float RecoverTimeMin = 0.9f;
+
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float RecoverTimeMax = 1.7f;
+
+	UPROPERTY(EditAnywhere, Category = "AI")
+	bool bCanBlock = false;
+
+protected:
+	virtual void Die(AActor* Killer) override;
+};
+
+/** Footman: sword and shield, blocks, attacks with two swings or an overhead blow. */
+UCLASS()
+class MILLENNIUM_API AMilFootman : public AMilEnemyCharacter
+{
+	GENERATED_BODY()
+
+public:
+	AMilFootman();
+
+protected:
+	virtual void GrantStartupAbilities() override;
+};

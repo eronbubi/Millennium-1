@@ -1,0 +1,34 @@
+# Unreal Engine build output and caches
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcworkspace
+*.xcodeproj
+
+# Epic-owned content. This repository is public, and Epic's license does not
+# allow redistributing engine and marketplace assets in editable form.
+# Tools/Setup-EpicContent.ps1 copies these folders from the local engine install.
+Content/Characters/Mannequins/
+Content/EpicContent/
+Content/MetaHumans/
+Content/Fab/
+Content/Megascans/
+
+# Blender backups and caches
+*.blend1
+*.blend2
+__pycache__/
+*.pyc
+
+# Local tool output
+Tools/_out/
+*.log
