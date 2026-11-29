@@ -41,6 +41,27 @@ namespace MilAssets
 	/** Material of the stand-in guard marker. */
 	inline const TCHAR* const GuardMaterial = TEXT("/Game/Millennium/Materials/M_Steel.M_Steel");
 
+	// Bodies and gear: what tells the characters apart. Gear is modelled by
+	// Tools/blender/make_gear.py, the body materials come from build_content.py.
+	inline const TCHAR* const BodyEskil = TEXT("/Game/Millennium/Materials/M_Body_Eskil.M_Body_Eskil");
+	inline const TCHAR* const BodyFootman = TEXT("/Game/Millennium/Materials/M_Body_Footman.M_Body_Footman");
+	inline const TCHAR* const BodyZealot = TEXT("/Game/Millennium/Materials/M_Body_Zealot.M_Body_Zealot");
+	inline const TCHAR* const BodyOsric = TEXT("/Game/Millennium/Materials/M_Body_Osric.M_Body_Osric");
+	inline const TCHAR* const BodyMaren = TEXT("/Game/Millennium/Materials/M_Body_Maren.M_Body_Maren");
+	inline const TCHAR* const GearEskilCloak = TEXT("/Game/Millennium/Props/SM_Gear_EskilCloak.SM_Gear_EskilCloak");
+	inline const TCHAR* const GearEskilPauldron = TEXT("/Game/Millennium/Props/SM_Gear_EskilPauldron.SM_Gear_EskilPauldron");
+	inline const TCHAR* const GearBelt = TEXT("/Game/Millennium/Props/SM_Gear_Belt.SM_Gear_Belt");
+	inline const TCHAR* const GearHelm = TEXT("/Game/Millennium/Props/SM_Gear_Helm.SM_Gear_Helm");
+	inline const TCHAR* const GearTabard = TEXT("/Game/Millennium/Props/SM_Gear_Tabard.SM_Gear_Tabard");
+	inline const TCHAR* const GearHood = TEXT("/Game/Millennium/Props/SM_Gear_Hood.SM_Gear_Hood");
+	inline const TCHAR* const GearMantle = TEXT("/Game/Millennium/Props/SM_Gear_Mantle.SM_Gear_Mantle");
+	inline const TCHAR* const GearGreatHelm = TEXT("/Game/Millennium/Props/SM_Gear_GreatHelm.SM_Gear_GreatHelm");
+	inline const TCHAR* const GearPauldronL = TEXT("/Game/Millennium/Props/SM_Gear_Pauldron_L.SM_Gear_Pauldron_L");
+	inline const TCHAR* const GearPauldronR = TEXT("/Game/Millennium/Props/SM_Gear_Pauldron_R.SM_Gear_Pauldron_R");
+	inline const TCHAR* const GearCape = TEXT("/Game/Millennium/Props/SM_Gear_Cape.SM_Gear_Cape");
+	inline const TCHAR* const GearMarenHood = TEXT("/Game/Millennium/Props/SM_Gear_MarenHood.SM_Gear_MarenHood");
+	inline const TCHAR* const GearMarenCloak = TEXT("/Game/Millennium/Props/SM_Gear_MarenCloak.SM_Gear_MarenCloak");
+
 	/** Weapons modelled in Blender by Tools/blender/make_weapons.py. */
 	inline const TCHAR* const SwordMesh = TEXT("/Game/Millennium/Props/SM_ArmingSword.SM_ArmingSword");
 	inline const TCHAR* const ShieldMesh = TEXT("/Game/Millennium/Props/SM_RoundShield.SM_RoundShield");

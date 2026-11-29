@@ -53,3 +53,11 @@ wieder bereit sind.
   leuchtet grün, solange sie wirkt. Bei vollem Leben lässt sie sich nicht rufen.
   Abklingzeit 20 Sekunden.
 - Bosse erholen sich schneller vom Taumeln als normale Gegner.
+
+## Warden Osric
+
+- Ab 60 Prozent Leben ruft er zwei Zealots und wird gefährlicher.
+- **Roter Ring am Boden:** Bodenschlag. Blocken hilft nicht, nur Ausweichen (Leertaste)
+  raus aus dem Ring oder im richtigen Moment hindurch.
+- **Er duckt sich auf Abstand:** Sturmangriff. Zur Seite ausweichen.
+- Ab 30 Prozent ist er schneller und greift öfter an.

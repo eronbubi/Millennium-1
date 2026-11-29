@@ -49,6 +49,34 @@ Steuerung und Kampfregeln stehen in [CONTROLS.md](CONTROLS.md).
 | 4 | Vertical Slice | Läuft von Anfang bis Boss, mit Stimmen und erstem echten Look. Figuren und Animationen sind Platzhalter |
 | 5-11 | Rest | Offen |
 
+## Änderungen nach dem dritten Playtest
+
+Rückmeldung: der Bosskampf ist langweilig, alle sehen gleich aus, nach dem Boss geht es
+nicht weiter.
+
+- **Warden Osric hat drei Phasen.** Unter 60 Prozent Leben brüllt er, ist kurz
+  unverwundbar und ruft zwei Zealots. Ab dann setzt er einen Bodenschlag ein (roter Ring,
+  0,95 s Vorwarnung, bricht jede Deckung, Ausweichen hilft) und einen Sturmangriff aus
+  der Distanz. Unter 30 Prozent wird er schneller und aggressiver. Er hat jetzt 320
+  statt 260 Leben. Zwei neue Sprüche, vertont.
+- **Figuren sehen verschieden aus.** Jede Figur hat eigene Farben und Rüstungsteile aus
+  Blender (`Tools/blender/make_gear.py`): Eskil dunkel mit Umhang, Lederschulter und
+  Gürtel; Footmen mit Stahlhelm und rotem Wappenrock; Zealots mit Kapuze und
+  Schulterüberwurf; Osric in schwarzem Stahl mit Topfhelm, Goldkamm, Schulterplatten und
+  rotem Umhang; Maren in Grün mit Umhang. Die Teile hängen starr an je einem Knochen.
+- **Nach dem Sieg geht es weiter.** Das hintere Tor der Festung öffnet sich, ein Damm
+  führt zu einer Klippe über dem Tiefland von Region 2. Dort sprechen Maren und Eskil die
+  letzten Zeilen, dann erscheint "END OF THE DEMO". Mehr ist noch nicht gebaut.
+- Bug behoben: zwei Banner an der Festung waren 287 m breit (roter Strich am Himmel).
+
+Geprüft: 24 von 24 Tests (neu: Boss-Phasen, Bodenschlag inklusive Ausweichen), ein
+voller Bot-Lauf über 300 s: alle 11 Gegner inklusive Osric und Verstärkung besiegt, Tor
+geöffnet, Aussichtspunkt erreicht, Quest abgeschlossen. Ein Lauf davor blieb an einem
+Zelt im Pilgerlager hängen; die Zelte stehen jetzt abseits.
+
+Nicht geprüft: wie sich die Phasen für einen Menschen anfühlen, ob die starren Umhänge
+beim Laufen stören, wie gut man vom Aussichtspunkt ins Tiefland sieht.
+
 ## Änderungen nach dem zweiten Playtest
 
 Rückmeldung: alles passt, nur die Map war hässlich und viel zu klein. Entscheidung des

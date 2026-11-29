@@ -614,4 +614,102 @@ bool FMilCompanionTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+namespace
+{
+	/** Eskil and a Warden Osric without AI, facing each other. */
+	struct FMilBossDuel : FMilTestWorld
+	{
+		AMilPlayerCharacter* Eskil = nullptr;
+		AMilWardenOsric* Osric = nullptr;
+
+		explicit FMilBossDuel(float Distance)
+		{
+			Eskil = SpawnPlayer(FVector(0.f, 0.f, 100.f));
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			Osric = World->SpawnActor<AMilWardenOsric>(FVector(Distance, 0.f, 100.f), FRotator(0.f, 180.f, 0.f), Params);
+			if (Osric)
+			{
+				if (AController* Controller = Osric->GetController())
+				{
+					Controller->UnPossess();
+					Controller->Destroy();
+				}
+				Osric->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+				Osric->GetCharacterMovement()->SetDefaultMovementMode();
+			}
+			Advance(0.3f);
+		}
+
+		EMilHitResult EskilHitsOsric(float Damage) const
+		{
+			FMilHitInfo Hit;
+			Hit.Attacker = Eskil;
+			Hit.Damage = Damage;
+			return Osric->ReceiveHit(Hit);
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilBossPhasesTest, "Millennium.Boss.Phases", MIL_TEST_FLAGS)
+bool FMilBossPhasesTest::RunTest(const FString& Parameters)
+{
+	FMilBossDuel Duel(150.f);
+	if (!TestTrue(TEXT("characters spawned"), Duel.Eskil && Duel.Osric))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("the Warden starts in phase 1"), Duel.Osric->GetPhase(), 1);
+	TestEqual(TEXT("the Warden has 320 health"), Duel.Osric->GetMaxHealth(), 320.f, 0.01f);
+
+	Duel.EskilHitsOsric(140.f);
+	TestEqual(TEXT("below 60 percent the second phase starts"), Duel.Osric->GetPhase(), 2);
+	TestTrue(TEXT("he cannot be hurt while he rallies"), Duel.EskilHitsOsric(20.f) == EMilHitResult::Evaded);
+
+	Duel.Advance(1.8f);
+	TestTrue(TEXT("after the roar he can be hurt again"), Duel.EskilHitsOsric(20.f) == EMilHitResult::Damaged);
+
+	Duel.EskilHitsOsric(80.f);
+	TestEqual(TEXT("below 30 percent the third phase starts"), Duel.Osric->GetPhase(), 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilBossSlamTest, "Millennium.Boss.Slam", MIL_TEST_FLAGS)
+bool FMilBossSlamTest::RunTest(const FString& Parameters)
+{
+	FMilBossDuel Duel(250.f);
+	if (!TestTrue(TEXT("characters spawned"), Duel.Eskil && Duel.Osric))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("the slam starts"), Duel.Osric->TryActivateAbilityByTag(MilTags::Ability_Attack_Slam));
+	Duel.Advance(0.5f);
+	TestEqual(TEXT("nothing happens during the warning"), Duel.Eskil->GetHealth(), 100.f, 0.01f);
+	Duel.Advance(0.6f);
+	TestEqual(TEXT("standing in the ring costs 32 health"), Duel.Eskil->GetHealth(), 68.f, 0.01f);
+	TestTrue(TEXT("the slam has a cooldown"), Duel.Osric->GetCooldownRemaining(MilTags::Cooldown_Slam) > 5.f);
+
+	// A raised guard does not help against it.
+	Duel.Advance(7.5f);
+	Duel.Eskil->RestoreToFull();
+	Duel.Eskil->PressAbility(MilTags::Ability_Block);
+	TestTrue(TEXT("the slam starts again"), Duel.Osric->TryActivateAbilityByTag(MilTags::Ability_Attack_Slam));
+	Duel.Advance(1.1f);
+	TestTrue(TEXT("the slam goes through a raised guard"), Duel.Eskil->GetHealth() < 100.f);
+	Duel.Eskil->ReleaseAbility(MilTags::Ability_Block);
+
+	// A dodge at the right moment evades it.
+	Duel.Advance(7.5f);
+	Duel.Eskil->RestoreToFull();
+	TestTrue(TEXT("the slam starts a third time"), Duel.Osric->TryActivateAbilityByTag(MilTags::Ability_Attack_Slam));
+	Duel.Advance(0.8f);
+	Duel.Eskil->PressAbility(MilTags::Ability_Dodge);
+	Duel.Advance(0.4f);
+	TestEqual(TEXT("a timed dodge evades the slam"), Duel.Eskil->GetHealth(), 100.f, 0.01f);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

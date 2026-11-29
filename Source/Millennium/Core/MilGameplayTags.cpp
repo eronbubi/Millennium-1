@@ -14,6 +14,8 @@ namespace MilTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Attack, "Ability.Attack", "Any melee attack.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Attack_Light, "Ability.Attack.Light", "Light attack combo.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Attack_Heavy, "Ability.Attack.Heavy", "Heavy attack.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Attack_Slam, "Ability.Attack.Slam", "Ground slam that hits everyone around the attacker.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Attack_Charge, "Ability.Attack.Charge", "Running charge across the arena.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Dodge, "Ability.Dodge", "Dodge with a short invulnerable window.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Block, "Ability.Block", "Hold to block frontal hits.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Echo, "Ability.Echo", "Any echo of the fallen.");
@@ -22,6 +24,8 @@ namespace MilTags
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Echo_Hale, "Cooldown.Echo.Hale", "Cooldown of Hale's echo.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Echo_Runa, "Cooldown.Echo.Runa", "Cooldown of Runa's echo.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Slam, "Cooldown.Slam", "Cooldown of the ground slam.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Charge, "Cooldown.Charge", "Cooldown of the charge.");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Effect_Mend, "Effect.Mend", "Runa's healing over time is active.");
 

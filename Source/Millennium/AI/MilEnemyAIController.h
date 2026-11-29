@@ -51,7 +51,7 @@ public:
 private:
 	void SetState(EMilAIState NewState);
 	AMilCharacterBase* FindTarget(const AMilEnemyCharacter& Self);
-	void StartAttack(AMilEnemyCharacter& Self);
+	void StartAttack(AMilEnemyCharacter& Self, const FGameplayTag& Attack);
 	bool TryBlockReaction(AMilEnemyCharacter& Self, const AMilCharacterBase& Target, float Distance);
 	void ReleaseToken(AMilEnemyCharacter& Self);
 	UMilCombatDirector* GetDirector() const;

@@ -145,11 +145,28 @@ SURFACE_MATERIALS = {
     "M_Wax": ((0.78, 0.72, 0.58), 0.0, 0.50),
     "M_Bark": ((0.085, 0.072, 0.060), 0.0, 0.95),
     "M_Canvas": ((0.40, 0.35, 0.26), 0.0, 0.95),
+    # Gear: armour and clothing, see Tools/blender/make_gear.py.
+    "M_GearSteel": ((0.56, 0.57, 0.59), 1.0, 0.33),
+    "M_GearDarkSteel": ((0.10, 0.10, 0.11), 1.0, 0.38),
+    "M_GearIron": ((0.02, 0.02, 0.02), 0.6, 0.6),
+    "M_GearGold": ((0.78, 0.56, 0.24), 1.0, 0.32),
+    "M_GearRed": ((0.36, 0.035, 0.035), 0.0, 0.85),
+    "M_GearLinen": ((0.46, 0.41, 0.32), 0.0, 0.95),
+    "M_GearLeather": ((0.17, 0.10, 0.06), 0.0, 0.65),
+    "M_GearWool": ((0.17, 0.16, 0.14), 0.0, 0.95),
+    "M_GearGreen": ((0.09, 0.16, 0.09), 0.0, 0.9),
+    # Bodies: what each character wears under the gear.
+    "M_Body_Eskil": ((0.075, 0.08, 0.085), 0.2, 0.55),
+    "M_Body_Footman": ((0.40, 0.41, 0.43), 0.85, 0.4),
+    "M_Body_Zealot": ((0.22, 0.14, 0.08), 0.0, 0.95),
+    "M_Body_Osric": ((0.07, 0.07, 0.075), 0.9, 0.3),
+    "M_Body_Maren": ((0.24, 0.19, 0.14), 0.0, 0.9),
 }
 
 # Cloth is seen from both sides; the stone of statues is used on a skinned body.
-TWO_SIDED_MATERIALS = ("M_BannerCloth", "M_Canvas")
-SKINNED_MATERIALS = ("M_GraveStone",)
+TWO_SIDED_MATERIALS = ("M_BannerCloth", "M_Canvas", "M_GearSteel", "M_GearDarkSteel", "M_GearIron", "M_GearGold",
+                       "M_GearRed", "M_GearLinen", "M_GearLeather", "M_GearWool", "M_GearGreen")
+SKINNED_MATERIALS = ("M_GraveStone", "M_Body_Eskil", "M_Body_Footman", "M_Body_Zealot", "M_Body_Osric", "M_Body_Maren")
 
 
 def build_surface_materials():
@@ -499,7 +516,7 @@ def import_props(materials):
             elif name not in PROPS_OWN_COLLISION:
                 # A simple hull so characters cannot walk through the prop.
                 mesh_subsystem.remove_collisions(asset)
-                if name not in PROPS_WITHOUT_COLLISION:
+                if name not in PROPS_WITHOUT_COLLISION and not name.startswith("SM_Gear_"):
                     shape = unreal.ScriptCollisionShapeType.BOX
                     if name.startswith("SM_Rock"):
                         shape = getattr(unreal.ScriptCollisionShapeType, "NDOP26", shape)
@@ -986,9 +1003,10 @@ def build_outdoors(actor_subsystem, materials, prop, box, place, fire, candles):
     # The pilgrim camp beside the road: tents around a fire.
     cx, cy, radius = region1.CAMP
     fire("Camp_Fire", (cx, cy, ground(cx, cy)), intensity=70.0, radius=1600.0, shadows=True)
-    for index, angle in enumerate((20.0, 110.0, 200.0, 290.0)):
-        x = cx + math.cos(math.radians(angle)) * 650.0
-        y = cy + math.sin(math.radians(angle)) * 650.0
+    # Tents on the side away from the road, so a fight at the camp has room.
+    for index, angle in enumerate((165.0, 215.0, 265.0, 315.0)):
+        x = cx + math.cos(math.radians(angle)) * 850.0
+        y = cy + math.sin(math.radians(angle)) * 850.0
         place("SM_Tent", "Camp_Tent_%d" % index, (x, y, ground(x, y) - 3.0), yaw=angle + 90.0)
     for index, angle in enumerate((65.0, 245.0)):
         x = cx + math.cos(math.radians(angle)) * 420.0
@@ -1163,14 +1181,28 @@ def build_shrine_level(props, materials):
     fire("Keep_Gate_Fire_L", (33700.0, -480.0, 0.0), intensity=60.0, radius=1300.0)
     fire("Keep_Gate_Fire_R", (33700.0, 480.0, 0.0), intensity=60.0, radius=1300.0)
     # The outer wall with the great gate, shut.
-    box("Gate_End", (36100.0, -1100.0, 0.0), (36200.0, 1100.0, 760.0))
+    # The back wall with the great gate. It stays shut until the Warden falls.
+    wall_with_door("Gate_End", 36100.0, 36200.0, -1100.0, 1100.0, 760.0, 260.0, 560.0)
     box("Gate_Frame_L", (36040.0, -330.0, 0.0), (36100.0, -260.0, 560.0))
     box("Gate_Frame_R", (36040.0, 260.0, 0.0), (36100.0, 330.0, 560.0))
     box("Gate_Frame_Top", (36040.0, -330.0, 560.0), (36100.0, 330.0, 640.0))
-    box("Gate_Door_L", (36070.0, -260.0, 0.0), (36100.0, -2.0, 560.0), wood)
-    box("Gate_Door_R", (36070.0, 2.0, 0.0), (36100.0, 260.0, 560.0), wood)
-    place("SM_Banner", "Gate_Banner_L", (36094.0, -560.0, 700.0), yaw=90.0, scale=(28701.4, 1.4, 1.4))
-    place("SM_Banner", "Gate_Banner_R", (36094.0, 560.0, 700.0), yaw=90.0, scale=(28701.4, 1.4, 1.4))
+    gate = spawn(actor_subsystem, unreal.MilGate, (36150.0, 0.0, 0.0), label="Keep_BackGate")
+    gate.set_editor_property("required_flag", "osric_defeated")
+    gate.set_editor_property("width", 520.0)
+    gate.set_editor_property("height", 560.0)
+    gate.set_editor_property("leaf_material", wood)
+    place("SM_Banner", "Gate_Banner_L", (36094.0, -560.0, 700.0), yaw=90.0, scale=(1.4, 1.4, 1.4))
+    place("SM_Banner", "Gate_Banner_R", (36094.0, 560.0, 700.0), yaw=90.0, scale=(1.4, 1.4, 1.4))
+
+    # Behind the gate: a causeway to a cliff over the lowlands of region 2.
+    x0, y0, x1, y1 = region1.OVERLOOK_PAD
+    box("Overlook_Floor", (x0, y0, -120.0), (x1, y1, 0.0), flagstone)
+    for index, y in enumerate(range(int(y0) + 100, int(y1) - 100, 260)):
+        box("Overlook_Parapet_%d" % index, (x1 - 60.0, y, 0.0), (x1, y + 180.0, 90.0 + 25.0 * (index % 2)))
+    place("SM_Pillar", "Overlook_Pillar_L", (x1 - 150.0, y0 + 120.0, 0.0), scale=(1.0, 1.0, 0.75))
+    place("SM_Pillar", "Overlook_Pillar_R", (x1 - 150.0, y1 - 120.0, 0.0), scale=(1.0, 1.0, 0.55))
+    fire("Overlook_Fire", (x0 + 300.0, y1 - 250.0, 0.0), intensity=60.0, radius=1400.0)
+    candles("Overlook_Candles", (x1 - 300.0, 150.0, 0.0), yaw=90.0)
 
     fire("Gate_Fire_0", (34300.0, -820.0, 0.0), intensity=80.0, radius=1500.0)
     fire("Gate_Fire_1", (34300.0, 820.0, 0.0), intensity=80.0, radius=1500.0)
@@ -1251,6 +1283,13 @@ def build_shrine_level(props, materials):
     story_trigger(actor_subsystem, "Story_Osric", (34160.0, 0.0, 150.0), (80.0, 950.0, 200.0),
                   dialogue_id="r1_osric_intro", spawn_encounter="osric", checkpoint=True)
     enemy_spawn(actor_subsystem, "Boss_Osric", unreal.MilWardenOsric, (35400.0, 0.0, 20.0), "osric")
+    # The zealots he calls when he rallies.
+    enemy_spawn(actor_subsystem, "Osric_Add_L", unreal.MilZealot, (35900.0, -800.0, 20.0), "osric_adds")
+    enemy_spawn(actor_subsystem, "Osric_Add_R", unreal.MilZealot, (35900.0, 800.0, 20.0), "osric_adds")
+
+    # The end of the demo: the view over the lowlands, once the Warden has fallen.
+    story_trigger(actor_subsystem, "Story_Overlook", (40300.0, 150.0, 150.0), (350.0, 1000.0, 400.0),
+                  required_flag="osric_defeated", event_name="reach_overlook", dialogue_id="r1_overlook", flag_name="slice_end")
 
     # The way the playtest bot walks.
     for index, (x, y) in enumerate(region1.route()):

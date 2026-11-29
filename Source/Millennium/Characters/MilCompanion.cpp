@@ -13,6 +13,8 @@ AMilCompanion::AMilCompanion()
 {
 	Team = EMilTeam::Neutral;
 	DisplayName = FText::FromString(TEXT("Maren"));
+	BodyMaterialPath = MilAssets::BodyMaren;
+	Gear = { { MilAssets::GearMarenHood, TEXT("head") }, { MilAssets::GearMarenCloak, TEXT("spine_05") } };
 	MeshPath = MilAssets::EnemyMesh;
 
 	WalkSpeed = 540.f;

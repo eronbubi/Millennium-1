@@ -71,6 +71,26 @@
       ]
     },
     {
+      "id": "r1_osric_phase2",
+      "lines": [
+        { "speaker": "Warden Osric", "text": "Brothers! To me! The grave robber bleeds!" }
+      ]
+    },
+    {
+      "id": "r1_osric_phase3",
+      "lines": [
+        { "speaker": "Warden Osric", "text": "I swore my life to his name. I will not lose it to his face." }
+      ]
+    },
+    {
+      "id": "r1_overlook",
+      "lines": [
+        { "speaker": "Maren", "text": "The Pilgrim Lands. Every road down there ends at a shrine of yours." },
+        { "speaker": "Eskil", "text": "Then I will walk them. And find out what I was." },
+        { "speaker": "Maren", "text": "I'll write it down. All of it." }
+      ]
+    },
+    {
       "id": "r1_osric_defeat",
       "lines": [
         { "speaker": "Warden Osric", "text": "The Order will not let a dead man walk." },

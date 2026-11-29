@@ -8,6 +8,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -145,7 +146,10 @@ void AMilEchoPulse::InitPulse(float Radius, float Duration, const FLinearColor& 
 
 	if (UMaterialInterface* EchoMaterial = MilAssets::Load<UMaterialInterface>(MilAssets::EchoMaterial))
 	{
-		Ring->SetMaterial(0, EchoMaterial);
+		// The ring takes the colour of the flash: blue for echoes, red for warnings.
+		UMaterialInstanceDynamic* Tinted = UMaterialInstanceDynamic::Create(EchoMaterial, this);
+		Tinted->SetVectorParameterValue(TEXT("EchoColor"), Color);
+		Ring->SetMaterial(0, Tinted);
 	}
 	Flash->SetLightColor(Color);
 	Flash->SetIntensity(StartIntensity);

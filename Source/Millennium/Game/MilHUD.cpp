@@ -217,6 +217,16 @@ void AMilHUD::DrawHUD()
 		}
 	}
 
+	// The end of what is built so far, once the last words have been spoken.
+	const UMilDialoguePlayer* EndDialogue = GetWorld()->GetSubsystem<UMilDialoguePlayer>();
+	if (RunState && RunState->HasFlag(TEXT("slice_end")) && !(EndDialogue && EndDialogue->IsPlaying()))
+	{
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.72f), 0.f, Height * 0.30f, Width, Height * 0.30f);
+		DrawLabel(TEXT("END OF THE DEMO"), Width * 0.5f, Height * 0.34f, ColorSpeaker, 2.6f, true);
+		DrawLabel(TEXT("The Pilgrim Lands lie below. Region 2 is not built yet."), Width * 0.5f, Height * 0.43f, ColorText, 1.4f, true);
+		DrawLabel(TEXT("Thank you for playing. Alt+F4 quits."), Width * 0.5f, Height * 0.49f, ColorMuted, 1.2f, true);
+	}
+
 	if (!Player)
 	{
 		return;

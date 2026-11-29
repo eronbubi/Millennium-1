@@ -205,6 +205,9 @@ protected:
 	/** Loads the placeholder mesh and animation blueprint. */
 	virtual void SetupVisuals();
 
+	/** Puts on the pieces listed in Gear. */
+	void AttachGear(class USkeletalMesh& BodyMesh);
+
 	virtual void Die(AActor* Killer);
 
 	void EndStagger();
@@ -299,11 +302,31 @@ protected:
 	const TCHAR* RightHandMeshPath = nullptr;
 	const TCHAR* LeftHandMeshPath = nullptr;
 
+	/** Material for every slot of the body mesh: what the character wears underneath. */
+	const TCHAR* BodyMaterialPath = nullptr;
+
+	/** A rigid piece of armour or clothing that follows one bone. */
+	struct FMilGearPiece
+	{
+		const TCHAR* MeshPath;
+		FName Bone;
+	};
+
+	/**
+	 * Gear is modelled around the body in its reference pose, in the space of
+	 * the body mesh (Tools/blender/make_gear.py). Each piece is attached so that
+	 * it sits there in the reference pose and then moves with its bone.
+	 */
+	TArray<FMilGearPiece> Gear;
+
 private:
 	/** Sends damage through the ability system so the attribute set can react to it. */
 	void ApplyDamageEffect(AMilCharacterBase* Attacker, float Damage, float PoiseDamage);
 
 	TMap<FGameplayTag, FGameplayAbilitySpecHandle> AbilityHandles;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> GearComponents;
 
 	UPROPERTY()
 	TObjectPtr<UAnimSequenceBase> HitLightAnim;

@@ -28,6 +28,10 @@ AMilPlayerCharacter::AMilPlayerCharacter()
 	DisplayName = FText::FromString(TEXT("Eskil"));
 	MeshPath = MilAssets::PlayerMesh;
 	RightHandMeshPath = MilAssets::SwordMesh;
+	// A soldier of a thousand years ago: worn leather, a travel cloak, one old pauldron.
+	BodyMaterialPath = MilAssets::BodyEskil;
+	Gear = { { MilAssets::GearEskilCloak, TEXT("spine_05") }, { MilAssets::GearEskilPauldron, TEXT("upperarm_l") },
+		{ MilAssets::GearBelt, TEXT("pelvis") } };
 
 	StartMaxHealth = 100.f;
 	StartMaxStamina = 100.f;

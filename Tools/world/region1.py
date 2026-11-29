@@ -13,6 +13,8 @@ Layout along +X:
     x   5300 .. 33900   the pilgrim road: down the hill, through spruce forest,
                          across the old battlefield, past the pilgrim camp
     x  33900 .. 36500   the Warden's keep on a second hill
+    x  36500 .. 41000   behind the keep's back gate a short causeway to a cliff
+                         that overlooks the lowlands of region 2
 Mountains close the valley on every side and rise right behind the tomb.
 """
 
@@ -94,7 +96,8 @@ def lerp(a, b, t):
 PAD_HEIGHT = -2.0
 SHRINE_PAD = (-300.0, -1700.0, 5500.0, 1700.0)
 KEEP_PAD = (33500.0, -1800.0, 36600.0, 1800.0)
-PADS = (SHRINE_PAD, KEEP_PAD)
+OVERLOOK_PAD = (39300.0, -1000.0, 41000.0, 1300.0)
+PADS = (SHRINE_PAD, KEEP_PAD, OVERLOOK_PAD)
 PAD_FALLOFF = 700.0
 
 # The keep's gate court is the old gate court moved this far along X.
@@ -109,7 +112,7 @@ CLEARINGS = (BATTLEFIELD, CAMP)
 VALLEY = (-600.0, -9000.0, 38500.0, 9000.0)
 
 # Terrain mesh extents: fine grid inside CORE, coarser rings out to FAR.
-CORE = (-12000.0, -20000.0, 46000.0, 20000.0)
+CORE = (-12000.0, -20000.0, 62000.0, 20000.0)
 FAR = 250000.0
 
 # Control points of the pilgrim road, from the courtyard gate to the keep gate.
@@ -125,6 +128,9 @@ ROAD_POINTS = (
     (32600.0, -900.0),
     (34000.0, 0.0),
 )
+
+# From the keep's back gate to the overlook.
+OVERLOOK_ROAD_POINTS = ((36200.0, 0.0), (37700.0, 250.0), (39400.0, 150.0))
 
 # Points the playtest bot walks through: inside the shrine, then the road.
 INTERIOR_ROUTE = ((300.0, 0.0), (2650.0, 0.0), (4450.0, 0.0), (5000.0, 0.0))
@@ -156,6 +162,13 @@ def natural_height(x, y):
         rise = smoothstep(0.0, 32000.0, outside) ** 1.3
         height += 16000.0 * rise * (0.55 + 0.9 * ridged(x / 9000.0, y / 9000.0, 3, 5))
 
+    # Beyond the keep the land falls away into the lowlands of region 2,
+    # between two mountain ranges.
+    lowland = smoothstep(40500.0, 47000.0, x) * (1.0 - smoothstep(9000.0, 17000.0, abs(y)))
+    if lowland > 0.0:
+        low = -7000.0 + 1600.0 * (fbm(x / 9000.0, y / 9000.0, 9, 4) - 0.5)
+        height = lerp(height, low + (height - valley) * 0.15, lowland)
+
     # A cliff right behind the tomb: the shrine is built into the mountain.
     behind = smoothstep(-600.0, -7000.0, x) * (1.0 - smoothstep(6000.0, 12000.0, abs(y)))
     if behind > 0.0:
@@ -181,8 +194,7 @@ def _catmull_rom(p0, p1, p2, p3, t):
         for i in range(2))
 
 
-def _build_road():
-    points = ROAD_POINTS
+def _build_road(points):
     samples = []
     for index in range(len(points) - 1):
         p0 = points[max(0, index - 1)]
@@ -213,19 +225,26 @@ def _build_road():
     for index in range(last - 1, 0, -1):
         heights[index] = max(heights[index + 1] - limit, min(heights[index + 1] + limit, heights[index]))
 
-    road = [(x, y, z) for (x, y), z in zip(samples, heights)]
+    return [(x, y, z) for (x, y), z in zip(samples, heights)]
 
+
+def _bucket_segments(roads):
+    segments = []
     buckets = {}
     reach = ROAD_BLEND + 900.0
-    for index in range(len(road) - 1):
-        (ax, ay, _), (bx, by, _) = road[index], road[index + 1]
-        for cx in range(int(math.floor((min(ax, bx) - reach) / _BUCKET)), int(math.floor((max(ax, bx) + reach) / _BUCKET)) + 1):
-            for cy in range(int(math.floor((min(ay, by) - reach) / _BUCKET)), int(math.floor((max(ay, by) + reach) / _BUCKET)) + 1):
-                buckets.setdefault((cx, cy), []).append(index)
-    return road, buckets
+    for road in roads:
+        for index in range(len(road) - 1):
+            (ax, ay, _), (bx, by, _) = road[index], road[index + 1]
+            for cx in range(int(math.floor((min(ax, bx) - reach) / _BUCKET)), int(math.floor((max(ax, bx) + reach) / _BUCKET)) + 1):
+                for cy in range(int(math.floor((min(ay, by) - reach) / _BUCKET)), int(math.floor((max(ay, by) + reach) / _BUCKET)) + 1):
+                    buckets.setdefault((cx, cy), []).append(len(segments))
+            segments.append((road[index], road[index + 1]))
+    return segments, buckets
 
 
-ROAD, _ROAD_BUCKETS = _build_road()
+ROAD = _build_road(ROAD_POINTS)
+OVERLOOK_ROAD = _build_road(OVERLOOK_ROAD_POINTS)
+_SEGMENTS, _ROAD_BUCKETS = _bucket_segments((ROAD, OVERLOOK_ROAD))
 
 
 def road_info(x, y):
@@ -235,8 +254,7 @@ def road_info(x, y):
         return 1e9, None
     best = (1e9, None)
     for index in segments:
-        ax, ay, az = ROAD[index]
-        bx, by, bz = ROAD[index + 1]
+        (ax, ay, az), (bx, by, bz) = _SEGMENTS[index]
         dx, dy = bx - ax, by - ay
         length = dx * dx + dy * dy
         t = 0.0 if length == 0.0 else max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / length))
@@ -417,4 +435,5 @@ def route():
     points = list(INTERIOR_ROUTE)
     points += [(x, y) for x, y, _ in ROAD[::8]]
     points += [(ROAD[-1][0], 0.0), (34600.0, 0.0), (35300.0, 0.0)]
+    points += [(x, y) for x, y, _ in OVERLOOK_ROAD[::6]] + [(40300.0, 150.0)]
     return points

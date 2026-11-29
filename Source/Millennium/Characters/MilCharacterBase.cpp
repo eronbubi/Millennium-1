@@ -6,6 +6,7 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "AnimationRuntime.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -142,6 +143,18 @@ void AMilCharacterBase::SetupVisuals()
 		UE_LOG(LogMillennium, Warning, TEXT("%s: placeholder mesh not found. Run Tools/Setup-EpicContent.ps1. Using a stand-in body."), *GetName());
 	}
 
+	if (BodyMesh)
+	{
+		if (UMaterialInterface* BodyMaterial = BodyMaterialPath ? MilAssets::Load<UMaterialInterface>(BodyMaterialPath) : nullptr)
+		{
+			for (int32 Index = 0; Index < GetMesh()->GetNumMaterials(); ++Index)
+			{
+				GetMesh()->SetMaterial(Index, BodyMaterial);
+			}
+		}
+		AttachGear(*BodyMesh);
+	}
+
 	if (UMaterialInterface* GuardMaterial = MilAssets::Load<UMaterialInterface>(MilAssets::GuardMaterial))
 	{
 		GuardMesh->SetMaterial(0, GuardMaterial);
@@ -156,6 +169,30 @@ void AMilCharacterBase::SetupVisuals()
 	{
 		LeftHandItem->SetStaticMesh(LeftMesh);
 		LeftHandItem->SetRelativeTransform(LeftHandItemOffset);
+	}
+}
+
+void AMilCharacterBase::AttachGear(USkeletalMesh& BodyMesh)
+{
+	const FReferenceSkeleton& Skeleton = BodyMesh.GetRefSkeleton();
+	for (const FMilGearPiece& Piece : Gear)
+	{
+		UStaticMesh* PieceMesh = MilAssets::Load<UStaticMesh>(Piece.MeshPath);
+		const int32 BoneIndex = Skeleton.FindBoneIndex(Piece.Bone);
+		if (!PieceMesh || BoneIndex == INDEX_NONE)
+		{
+			UE_LOG(LogMillennium, Warning, TEXT("%s: gear %s or bone %s not found."), *GetName(), Piece.MeshPath, *Piece.Bone.ToString());
+			continue;
+		}
+
+		UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this);
+		Component->SetStaticMesh(PieceMesh);
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetupAttachment(GetMesh(), Piece.Bone);
+		// The piece is modelled in mesh space; undo where the bone sits in the reference pose.
+		Component->SetRelativeTransform(FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, BoneIndex).Inverse());
+		Component->RegisterComponent();
+		GearComponents.Add(Component);
 	}
 }
 

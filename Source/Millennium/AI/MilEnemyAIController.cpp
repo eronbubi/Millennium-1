@@ -82,10 +82,10 @@ AMilCharacterBase* AMilEnemyAIController::FindTarget(const AMilEnemyCharacter& S
 	return CachedTarget.Get();
 }
 
-void AMilEnemyAIController::StartAttack(AMilEnemyCharacter& Self)
+void AMilEnemyAIController::StartAttack(AMilEnemyCharacter& Self, const FGameplayTag& Attack)
 {
-	const bool bHeavy = FMath::FRand() < Self.HeavyAttackChance;
-	CurrentAttackTag = bHeavy ? MilTags::Ability_Attack_Heavy.GetTag() : MilTags::Ability_Attack_Light.GetTag();
+	CurrentAttackTag = Attack;
+	const bool bLight = Attack == MilTags::Ability_Attack_Light;
 
 	if (!Self.TryActivateAbilityByTag(CurrentAttackTag))
 	{
@@ -98,11 +98,11 @@ void AMilEnemyAIController::StartAttack(AMilEnemyCharacter& Self)
 	SetState(EMilAIState::Attack);
 	LastSeenAttackStep = 0;
 
-	if (!bHeavy && FMath::FRand() < Self.ComboChance)
+	if (bLight && FMath::FRand() < Self.ComboChance)
 	{
-		if (UMilGameplayAbility* Attack = Self.GetActiveAbility(CurrentAttackTag))
+		if (UMilGameplayAbility* Active = Self.GetActiveAbility(CurrentAttackTag))
 		{
-			Attack->InputPressedWhileActive();
+			Active->InputPressedWhileActive();
 		}
 	}
 }
@@ -256,7 +256,11 @@ void AMilEnemyAIController::Tick(float DeltaSeconds)
 		break;
 
 	case EMilAIState::Close:
-		if (Distance > Self->AttackRange)
+		if (FGameplayTag Attack; Self->ChooseAttack(Distance, Attack))
+		{
+			StartAttack(*Self, Attack);
+		}
+		else
 		{
 			Self->AddMovementInput(Direction, 1.f);
 			if (StateTime > 4.f)
@@ -265,10 +269,6 @@ void AMilEnemyAIController::Tick(float DeltaSeconds)
 				ReleaseToken(*Self);
 				SetState(EMilAIState::Hold);
 			}
-		}
-		else
-		{
-			StartAttack(*Self);
 		}
 		break;
 

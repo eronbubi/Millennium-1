@@ -67,8 +67,23 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Story")
 	bool bIsBoss = false;
 
+	/** Story flag set when this enemy dies, e.g. to open a gate. */
+	UPROPERTY(EditAnywhere, Category = "Story")
+	FName DeathFlag;
+
+	/**
+	 * Picks the attack to start at this distance from the target.
+	 * Returns false if the target is out of reach of every attack.
+	 */
+	virtual bool ChooseAttack(float Distance, FGameplayTag& OutAttack) const;
+
+	/** Fight phase of a boss, starting at 1. */
+	int32 GetPhase() const { return Phase; }
+
 protected:
 	virtual void Die(AActor* Killer) override;
+
+	int32 Phase = 1;
 };
 
 /**
@@ -100,8 +115,22 @@ class MILLENNIUM_API AMilWardenOsric : public AMilEnemyCharacter
 public:
 	AMilWardenOsric();
 
+	virtual bool ChooseAttack(float Distance, FGameplayTag& OutAttack) const override;
+
+	/** Health shares below which the next phase starts. */
+	static constexpr float PhaseTwoAt = 0.6f;
+	static constexpr float PhaseThreeAt = 0.3f;
+
 protected:
 	virtual void GrantStartupAbilities() override;
+	virtual void OnHitTaken(const FMilHitInfo& Hit, EMilHitResult Result) override;
+
+private:
+	/** He roars, shakes off the fight for a moment and fights harder from now on. */
+	void EnterPhase(int32 NewPhase);
+	void EndRoar();
+
+	FTimerHandle RoarTimer;
 };
 
 /** Footman: sword and shield, blocks, attacks with two swings or an overhead blow. */
