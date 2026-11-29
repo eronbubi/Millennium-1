@@ -35,3 +35,6 @@ Tools/_out/
 
 # Machine-specific paths of the voice generator
 Tools/voice/local.json
+
+# Hand-off notes for other assistants: contain machine-specific paths
+tellai-prompt.md
