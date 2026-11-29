@@ -17,6 +17,9 @@ AMilEnemyCharacter::AMilEnemyCharacter()
 	AIControllerClass = AMilEnemyAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 
+	// A broken guard leaves an enemy open long enough for a full light combo.
+	GuardBreakStaggerDuration = 1.8f;
+
 	// Enemies keep facing their target instead of turning into their movement.
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->bOrientRotationToMovement = false;
@@ -92,6 +95,8 @@ AMilWardenOsric::AMilWardenOsric()
 	StartMaxStamina = 120.f;
 	StartMaxPoise = 70.f;
 	WalkSpeed = 340.f;
+	// He shakes off a stagger faster than his men, so stuns alone do not beat him.
+	StaggerDurationScale = 0.6f;
 
 	// A head taller than his men. The mesh scales around the feet.
 	GetMesh()->SetRelativeScale3D(FVector(1.1f));

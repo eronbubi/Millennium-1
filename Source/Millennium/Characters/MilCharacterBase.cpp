@@ -17,6 +17,7 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/RootMotionSource.h"
+#include "Game/MilFeedback.h"
 #include "Materials/MaterialInterface.h"
 #include "Millennium.h"
 #include "TimerManager.h"
@@ -251,7 +252,7 @@ EMilHitResult AMilCharacterBase::ReceiveHit(const FMilHitInfo& Hit)
 	else if (bFrontal && HasStateTag(MilTags::State_Blocking))
 	{
 		const float Cost = Hit.Damage * BlockStaminaPerDamage;
-		if (GetStamina() >= Cost)
+		if (!Hit.bBreaksGuard && GetStamina() >= Cost)
 		{
 			ConsumeStamina(Cost);
 			Result = EMilHitResult::Blocked;
@@ -267,7 +268,7 @@ EMilHitResult AMilCharacterBase::ReceiveHit(const FMilHitInfo& Hit)
 			else
 			{
 				Result = EMilHitResult::GuardBroken;
-				Stagger(GuardBreakStaggerDuration, true);
+				Stagger(FMath::Max(GuardBreakStaggerDuration, Hit.StaggerDuration), true);
 			}
 		}
 	}
@@ -275,13 +276,38 @@ EMilHitResult AMilCharacterBase::ReceiveHit(const FMilHitInfo& Hit)
 	{
 		ApplyDamageEffect(Hit.Attacker, Hit.Damage, Hit.PoiseDamage);
 		Result = bDead ? EMilHitResult::Killed : EMilHitResult::Damaged;
+		if (!bDead && Hit.StaggerDuration > 0.f)
+		{
+			Stagger(Hit.StaggerDuration, true);
+		}
 	}
 
 	// A hit that got through shoves the victim away from the attacker.
-	if (!bDead && Hit.Attacker && KnockbackSpeed > 0.f && (Result == EMilHitResult::Damaged || Result == EMilHitResult::GuardBroken))
+	const float PushSpeed = Hit.PushSpeed > 0.f ? Hit.PushSpeed : KnockbackSpeed;
+	if (!bDead && Hit.Attacker && PushSpeed > 0.f && (Result == EMilHitResult::Damaged || Result == EMilHitResult::GuardBroken))
 	{
 		const FVector Away = (GetActorLocation() - Hit.Attacker->GetActorLocation()).GetSafeNormal2D();
-		ApplyPush(Away * KnockbackSpeed, 0.12f);
+		ApplyPush(Away * PushSpeed, 0.12f);
+	}
+
+	// Tell the player in a word what happened to the hit.
+	if (UMilFeedback* Feedback = UMilFeedback::Get(this))
+	{
+		const FVector TextLocation = GetActorLocation() + FVector(0.f, 0.f, 105.f);
+		switch (Result)
+		{
+		case EMilHitResult::Blocked:
+			Feedback->AddFloatingText(TextLocation, TEXT("BLOCKED"), FLinearColor(0.72f, 0.74f, 0.78f), 1.3f);
+			break;
+		case EMilHitResult::PerfectBlocked:
+			Feedback->AddFloatingText(TextLocation, TEXT("PERFECT BLOCK"), FLinearColor(0.55f, 0.75f, 1.f), 1.6f);
+			break;
+		case EMilHitResult::GuardBroken:
+			Feedback->AddFloatingText(TextLocation, TEXT("GUARD BROKEN"), FLinearColor(0.95f, 0.76f, 0.30f), 1.7f);
+			break;
+		default:
+			break;
+		}
 	}
 
 	OnHitTaken(Hit, Result);
@@ -337,7 +363,7 @@ void AMilCharacterBase::Stagger(float Duration, bool bHeavy)
 	AbilitySystem->CancelAllAbilities();
 	AbilitySystem->SetLooseGameplayTagCount(MilTags::State_Staggered, 1);
 	PlayAnimation(bHeavy ? HitHeavyAnim : HitLightAnim, 1.f, 0.05f, 0.2f);
-	GetWorldTimerManager().SetTimer(StaggerTimer, this, &AMilCharacterBase::EndStagger, FMath::Max(0.05f, Duration), false);
+	GetWorldTimerManager().SetTimer(StaggerTimer, this, &AMilCharacterBase::EndStagger, FMath::Max(0.05f, Duration * StaggerDurationScale), false);
 }
 
 void AMilCharacterBase::EndStagger()

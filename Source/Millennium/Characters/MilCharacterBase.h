@@ -34,7 +34,7 @@ enum class EMilHitResult : uint8
 	Blocked,
 	/** Blocked by Hale's shield inside the perfect window. The attacker staggers. */
 	PerfectBlocked,
-	/** The guard broke because stamina ran out. Reduced damage, the target staggers. */
+	/** The guard broke: stamina ran out or the hit breaks guards. Reduced damage, the target staggers. */
 	GuardBroken,
 	/** The hit dealt damage. */
 	Damaged,
@@ -56,6 +56,18 @@ struct FMilHitInfo
 
 	UPROPERTY(BlueprintReadWrite, Category = "Combat")
 	float PoiseDamage = 0.f;
+
+	/** A raised guard does not stop this hit: the guard breaks instead. */
+	UPROPERTY(BlueprintReadWrite, Category = "Combat")
+	bool bBreaksGuard = false;
+
+	/** The victim staggers for at least this long when the hit lands or breaks the guard. */
+	UPROPERTY(BlueprintReadWrite, Category = "Combat")
+	float StaggerDuration = 0.f;
+
+	/** Speed of the shove away from the attacker. Zero uses the victim's own value. */
+	UPROPERTY(BlueprintReadWrite, Category = "Combat")
+	float PushSpeed = 0.f;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FMilOnDeath, class AMilCharacterBase* /*Character*/);
@@ -271,6 +283,10 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category = "Combat|Values")
 	float GuardBreakStaggerDuration = 1.4f;
+
+	/** Multiplier on every stagger of this character. Bosses recover faster. */
+	UPROPERTY(EditAnywhere, Category = "Combat|Values")
+	float StaggerDurationScale = 1.f;
 
 	/** How long an attacker reels after hitting Hale's shield in the perfect window. */
 	UPROPERTY(EditAnywhere, Category = "Combat|Values")

@@ -31,6 +31,9 @@ namespace MilAssets
 	/** Translucent material of the echoes. Created by Tools/unreal/build_content.py. */
 	inline const TCHAR* const EchoMaterial = TEXT("/Game/Millennium/Materials/M_Echo.M_Echo");
 
+	/** Recordings of the dialogue lines, imported by Tools/unreal/import_voices.py. */
+	inline const TCHAR* const VoiceFolder = TEXT("/Game/Millennium/Audio/VO");
+
 	/** Material of the stand-in guard marker. */
 	inline const TCHAR* const GuardMaterial = TEXT("/Game/Millennium/Materials/M_Steel.M_Steel");
 

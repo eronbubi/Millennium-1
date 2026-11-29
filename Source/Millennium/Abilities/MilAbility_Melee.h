@@ -44,6 +44,10 @@ struct FMilAttackStep
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	float StaminaCost = 12.f;
 
+	/** The swing goes through a raised guard and breaks it. */
+	UPROPERTY(EditDefaultsOnly, Category = "Attack")
+	bool bBreaksGuard = false;
+
 	/** How far in front of the attacker the swing reaches, in centimetres. */
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	float Range = 190.f;

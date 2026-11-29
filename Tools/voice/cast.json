@@ -1,0 +1,13 @@
+{
+  "language": "English",
+  "default": { "voice": "Aiden" },
+  "speakers": {
+    "Eskil": { "voice": "Ryan" },
+    "Hale": { "voice": "Uncle_Fu" },
+    "Warden Osric": { "voice": "Eric" },
+    "Footman": { "voice": "Aiden" },
+    "Pilgrim": { "voice": "Dylan" },
+    "Maren": { "voice": "Serena" },
+    "Runa": { "voice": "Vivian" }
+  }
+}

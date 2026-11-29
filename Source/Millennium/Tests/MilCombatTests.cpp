@@ -98,6 +98,9 @@ namespace
 					Controller->UnPossess();
 					Controller->Destroy();
 				}
+				// Pushes and knockback still have to move him.
+				Footman->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+				Footman->GetCharacterMovement()->SetDefaultMovementMode();
 			}
 			return Footman;
 		}
@@ -323,29 +326,92 @@ bool FMilEchoHaleTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	const FVector FootmanStart = Duel.Footman->GetActorLocation();
 	Duel.Eskil->PressAbility(MilTags::Ability_Echo_Hale);
 	TestTrue(TEXT("shield is up"), Duel.Eskil->HasStateTag(MilTags::State_Shieldwall));
+
+	// The bash: the footman in front is hurt a little, staggers and is thrown back.
+	TestEqual(TEXT("the bash hurts the footman a little"), Duel.Footman->GetHealth(), 75.f, 0.01f);
+	TestTrue(TEXT("the bash staggers the footman"), Duel.Footman->IsStaggered());
 
 	TestTrue(TEXT("hit in the perfect window is a perfect block"), Duel.FootmanHitsEskil(30.f) == EMilHitResult::PerfectBlocked);
 	TestEqual(TEXT("perfect block costs no health"), Duel.Eskil->GetHealth(), 100.f, 0.01f);
 	TestEqual(TEXT("perfect block costs no stamina"), Duel.Eskil->GetStamina(), 100.f, 0.01f);
-	TestTrue(TEXT("the attacker staggers"), Duel.Footman->IsStaggered());
 
 	Duel.Advance(0.5f);
+	const float Pushed = static_cast<float>(FVector::Dist2D(FootmanStart, Duel.Footman->GetActorLocation()));
+	TestTrue(FString::Printf(TEXT("the bash throws the footman back (%.0f cm)"), Pushed), Pushed > 40.f);
 	TestTrue(TEXT("later hit is a normal block"), Duel.FootmanHitsEskil(30.f) == EMilHitResult::Blocked);
 	TestEqual(TEXT("normal shield block costs no health"), Duel.Eskil->GetHealth(), 100.f, 0.01f);
 
-	Duel.Advance(0.7f);
+	Duel.Advance(0.9f);
 	TestFalse(TEXT("shield is gone after its duration"), Duel.Eskil->HasStateTag(MilTags::State_Shieldwall));
 	TestTrue(TEXT("hit after the shield connects"), Duel.FootmanHitsEskil(30.f) == EMilHitResult::Damaged);
 
 	const float Remaining = Duel.Eskil->GetCooldownRemaining(MilTags::Cooldown_Echo_Hale);
-	TestTrue(FString::Printf(TEXT("cooldown is running (%.2f s left)"), Remaining), Remaining > 4.f && Remaining < 5.f);
+	TestTrue(FString::Printf(TEXT("cooldown is running (%.2f s left)"), Remaining), Remaining > 6.f && Remaining < 7.f);
 	TestFalse(TEXT("cannot be used during the cooldown"), Duel.Eskil->TryActivateAbilityByTag(MilTags::Ability_Echo_Hale));
 
-	Duel.Advance(5.f);
+	Duel.Advance(7.f);
 	TestEqual(TEXT("cooldown is over"), Duel.Eskil->GetCooldownRemaining(MilTags::Cooldown_Echo_Hale), 0.f, 0.01f);
 	TestTrue(TEXT("can be used again"), Duel.Eskil->TryActivateAbilityByTag(MilTags::Ability_Echo_Hale));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilEchoHaleBreaksGuardTest, "Millennium.Echo.HaleBreaksGuard", MIL_TEST_FLAGS)
+bool FMilEchoHaleBreaksGuardTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("the footman raises his shield"), Duel.Footman->TryActivateAbilityByTag(MilTags::Ability_Block));
+	TestTrue(TEXT("a light hit is blocked"), Duel.EskilHitsFootman(18.f) == EMilHitResult::Blocked);
+	TestEqual(TEXT("the blocked hit costs the footman no health"), Duel.Footman->GetHealth(), 85.f, 0.01f);
+
+	Duel.Eskil->PressAbility(MilTags::Ability_Echo_Hale);
+	TestFalse(TEXT("Hale's bash knocks the shield aside"), Duel.Footman->HasStateTag(MilTags::State_Blocking));
+	TestTrue(TEXT("the footman staggers"), Duel.Footman->IsStaggered());
+	TestEqual(TEXT("half of the bash damage gets through the guard"), Duel.Footman->GetHealth(), 80.f, 0.01f);
+
+	// While he staggers, the sword gets through.
+	TestTrue(TEXT("a hit during the stagger connects"), Duel.EskilHitsFootman(18.f) == EMilHitResult::Damaged);
+
+	Duel.Advance(1.2f);
+	TestTrue(TEXT("the stagger lasts long enough for a combo"), Duel.Footman->IsStaggered());
+	Duel.Advance(1.0f);
+	TestFalse(TEXT("the stagger ends"), Duel.Footman->IsStaggered());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMilHeavyBreaksGuardTest, "Millennium.Combat.HeavyBreaksGuard", MIL_TEST_FLAGS)
+bool FMilHeavyBreaksGuardTest::RunTest(const FString& Parameters)
+{
+	FMilDuel Duel;
+	if (!TestTrue(TEXT("characters spawned"), Duel.IsValid()))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("the footman raises his shield"), Duel.Footman->TryActivateAbilityByTag(MilTags::Ability_Block));
+
+	// A full guard stops the light combo...
+	Duel.Eskil->PressAbility(MilTags::Ability_Attack_Light);
+	Duel.Advance(4.f);
+	TestEqual(TEXT("the light swing is blocked"), Duel.Footman->GetHealth(), 85.f, 0.01f);
+	TestTrue(TEXT("the guard is still up"), Duel.Footman->HasStateTag(MilTags::State_Blocking));
+
+	// ...but not the heavy swing. Stop at the moment it lands.
+	Duel.Eskil->PressAbility(MilTags::Ability_Attack_Heavy);
+	for (int32 Step = 0; Step < 100 && Duel.Footman->GetHealth() > 84.f; ++Step)
+	{
+		Duel.Advance(0.05f);
+	}
+	TestEqual(TEXT("the heavy swing breaks the guard for half damage"), Duel.Footman->GetHealth(), 65.f, 0.01f);
+	TestFalse(TEXT("the guard is down"), Duel.Footman->HasStateTag(MilTags::State_Blocking));
+	TestTrue(TEXT("the footman staggers"), Duel.Footman->IsStaggered());
 	return true;
 }
 
@@ -362,24 +428,33 @@ bool FMilEchoRunaTest::RunTest(const FString& Parameters)
 	Duel.Eskil->PressAbility(MilTags::Ability_Echo_Runa);
 	TestTrue(TEXT("healing is active"), Duel.Eskil->HasStateTag(MilTags::Effect_Mend));
 
-	Duel.Advance(3.f);
-	const float Halfway = Duel.Eskil->GetHealth();
-	TestTrue(FString::Printf(TEXT("about half healed after half the time (%.1f)"), Halfway), Halfway > 58.f && Halfway < 68.f);
+	// A good part arrives at once, so the health bar visibly jumps.
+	const float AtOnce = Duel.Eskil->GetHealth();
+	TestTrue(FString::Printf(TEXT("a part of the healing arrives at once (%.1f)"), AtOnce), AtOnce > 64.f && AtOnce < 72.f);
 
-	Duel.Advance(4.f);
+	Duel.Advance(2.f);
+	const float Halfway = Duel.Eskil->GetHealth();
+	TestTrue(FString::Printf(TEXT("more follows over time (%.1f)"), Halfway), Halfway > 78.f && Halfway < 90.f);
+
+	Duel.Advance(3.f);
 	const float Healed = Duel.Eskil->GetHealth();
-	TestTrue(FString::Printf(TEXT("45 health restored in total (%.1f)"), Healed), Healed > 80.5f && Healed <= 85.01f);
+	TestTrue(FString::Printf(TEXT("60 health restored in total (%.1f)"), Healed), Healed > 95.5f && Healed <= 100.f);
 	TestFalse(TEXT("healing has ended"), Duel.Eskil->HasStateTag(MilTags::Effect_Mend));
 
 	const float Remaining = Duel.Eskil->GetCooldownRemaining(MilTags::Cooldown_Echo_Runa);
-	TestTrue(FString::Printf(TEXT("cooldown is running (%.2f s left)"), Remaining), Remaining > 12.f && Remaining < 14.f);
+	TestTrue(FString::Printf(TEXT("cooldown is running (%.2f s left)"), Remaining), Remaining > 14.f && Remaining < 16.f);
 
 	// Healing never goes above the maximum.
 	Duel.Eskil->GetAbilitySystemComponent()->SetNumericAttributeBase(UMilAttributeSet::GetHealthAttribute(), 95.f);
-	Duel.Advance(14.f);
+	Duel.Advance(16.f);
 	Duel.Eskil->PressAbility(MilTags::Ability_Echo_Runa);
-	Duel.Advance(7.f);
+	Duel.Advance(5.f);
 	TestEqual(TEXT("healing stops at full health"), Duel.Eskil->GetHealth(), 100.f, 0.01f);
+
+	// Without a wound she is not called and the cooldown is not spent.
+	Duel.Advance(20.f);
+	TestFalse(TEXT("Runa is not called at full health"), Duel.Eskil->TryActivateAbilityByTag(MilTags::Ability_Echo_Runa));
+	TestEqual(TEXT("no cooldown was spent"), Duel.Eskil->GetCooldownRemaining(MilTags::Cooldown_Echo_Runa), 0.f, 0.01f);
 	return true;
 }
 

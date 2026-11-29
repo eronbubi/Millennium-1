@@ -183,12 +183,14 @@ int32 UMilAbility_Melee::PerformHit(const FMilAttackStep& Step)
 	// targets are collected first and the step values are copied before any hit.
 	const float Damage = Step.Damage;
 	const float PoiseDamage = Step.PoiseDamage;
+	const bool bBreaksGuard = Step.bBreaksGuard;
 	for (AMilCharacterBase* Target : Targets)
 	{
 		FMilHitInfo Hit;
 		Hit.Attacker = Attacker;
 		Hit.Damage = Damage;
 		Hit.PoiseDamage = PoiseDamage;
+		Hit.bBreaksGuard = bBreaksGuard;
 		Target->ReceiveHit(Hit);
 	}
 
@@ -235,6 +237,8 @@ UMilAbility_HeavyAttack::UMilAbility_HeavyAttack()
 	Step.Range = 210.f;
 	Step.LungeSpeed = 380.f;
 	Step.LungeDuration = 0.22f;
+	// Eskil's answer to a raised shield: the heavy swing breaks the guard.
+	Step.bBreaksGuard = true;
 	Steps.Add(Step);
 	StaminaCost = Step.StaminaCost;
 }

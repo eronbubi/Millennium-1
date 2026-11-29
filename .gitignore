@@ -32,3 +32,6 @@ __pycache__/
 # Local tool output
 Tools/_out/
 *.log
+
+# Machine-specific paths of the voice generator
+Tools/voice/local.json

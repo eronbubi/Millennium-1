@@ -69,5 +69,8 @@ private:
 	int32 LastSeenAttackStep = 0;
 	bool bReactedToAttack = false;
 
+	/** World time at which this enemy first had a target. Negative until then. */
+	double FirstTargetTime = -1.0;
+
 	TWeakObjectPtr<AMilCharacterBase> CachedTarget;
 };

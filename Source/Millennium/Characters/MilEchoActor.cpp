@@ -7,12 +7,14 @@
 #include "Core/MilAssetPaths.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
 AMilEchoActor::AMilEchoActor()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
@@ -75,4 +77,105 @@ void AMilEchoActor::InitEcho(FName InEchoName, bool bWithShield, float Lifetime)
 	}
 
 	SetLifeSpan(FMath::Max(0.1f, Lifetime));
+}
+
+void AMilEchoActor::Lunge(float Distance, float Duration)
+{
+	if (Distance <= 0.f || Duration <= 0.f)
+	{
+		return;
+	}
+	LungeSpeed = Distance / Duration;
+	LungeTimeLeft = Duration;
+	SetActorTickEnabled(true);
+}
+
+void AMilEchoActor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	const float Step = FMath::Min(DeltaSeconds, LungeTimeLeft);
+	if (Step > 0.f)
+	{
+		AddActorLocalOffset(FVector(LungeSpeed * Step, 0.f, 0.f));
+	}
+	LungeTimeLeft -= DeltaSeconds;
+	if (LungeTimeLeft <= 0.f)
+	{
+		SetActorTickEnabled(false);
+	}
+}
+
+// --- Pulse -------------------------------------------------------------------
+
+AMilEchoPulse::AMilEchoPulse()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(MilAssets::ShapeCylinder);
+
+	Ring = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Ring"));
+	Ring->SetupAttachment(Root);
+	Ring->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Ring->SetCastShadow(false);
+	Ring->SetRelativeScale3D(FVector(0.2f, 0.2f, 0.02f));
+	if (CylinderMesh.Succeeded())
+	{
+		Ring->SetStaticMesh(CylinderMesh.Object);
+	}
+
+	Flash = CreateDefaultSubobject<UPointLightComponent>(TEXT("Flash"));
+	Flash->SetupAttachment(Root);
+	Flash->SetRelativeLocation(FVector(0.f, 0.f, 90.f));
+	Flash->SetAttenuationRadius(900.f);
+	Flash->SetCastShadows(false);
+}
+
+void AMilEchoPulse::InitPulse(float Radius, float Duration, const FLinearColor& Color, float LightIntensity)
+{
+	TargetRadius = FMath::Max(10.f, Radius);
+	TotalTime = FMath::Max(0.05f, Duration);
+	StartIntensity = LightIntensity;
+	Age = 0.f;
+
+	if (UMaterialInterface* EchoMaterial = MilAssets::Load<UMaterialInterface>(MilAssets::EchoMaterial))
+	{
+		Ring->SetMaterial(0, EchoMaterial);
+	}
+	Flash->SetLightColor(Color);
+	Flash->SetIntensity(StartIntensity);
+	SetLifeSpan(TotalTime + 0.05f);
+}
+
+void AMilEchoPulse::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	Age += DeltaSeconds;
+	const float Alpha = FMath::Clamp(Age / TotalTime, 0.f, 1.f);
+	// Fast at first, slowing down as it spreads. The engine cylinder is 100 cm wide.
+	const float Eased = 1.f - FMath::Square(1.f - Alpha);
+	const float Scale = FMath::Lerp(0.2f, TargetRadius / 50.f, Eased);
+	Ring->SetRelativeScale3D(FVector(Scale, Scale, FMath::Lerp(0.03f, 0.004f, Alpha)));
+	Flash->SetIntensity(StartIntensity * FMath::Square(1.f - Alpha));
+}
+
+AMilEchoPulse* AMilEchoPulse::Spawn(UWorld* World, const FVector& Location, float Radius, float Duration, const FLinearColor& Color, float LightIntensity)
+{
+	if (!World)
+	{
+		return nullptr;
+	}
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AMilEchoPulse* Pulse = World->SpawnActor<AMilEchoPulse>(AMilEchoPulse::StaticClass(), Location, FRotator::ZeroRotator, Params);
+	if (Pulse)
+	{
+		Pulse->InitPulse(Radius, Duration, Color, LightIntensity);
+	}
+	return Pulse;
 }

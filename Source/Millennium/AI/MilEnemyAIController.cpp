@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Story/MilDialoguePlayer.h"
 
 AMilEnemyAIController::AMilEnemyAIController()
 {
@@ -194,6 +195,19 @@ void AMilEnemyAIController::Tick(float DeltaSeconds)
 	switch (State)
 	{
 	case EMilAIState::Idle:
+		if (FirstTargetTime < 0.0)
+		{
+			FirstTargetTime = Now;
+		}
+		// A boss lets the opening words finish, unless he is attacked first.
+		if (Self->bIsBoss && Now - FirstTargetTime < 30.0 && Self->GetHealth() >= Self->GetMaxHealth())
+		{
+			const UMilDialoguePlayer* Dialogue = GetWorld()->GetSubsystem<UMilDialoguePlayer>();
+			if (Dialogue && Dialogue->IsPlaying())
+			{
+				break;
+			}
+		}
 		SetState(EMilAIState::Approach);
 		break;
 

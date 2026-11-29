@@ -14,6 +14,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Game/MilFeedback.h"
 #include "InputAction.h"
 #include "InputActionValue.h"
 #include "InputMappingContext.h"
@@ -73,6 +74,10 @@ void AMilPlayerCharacter::OnHitDealt(AMilCharacterBase* Victim, EMilHitResult Re
 	case EMilHitResult::Blocked:
 	case EMilHitResult::PerfectBlocked:
 		AddCameraShake(3.f);
+		if (UMilFeedback* Feedback = UMilFeedback::Get(this))
+		{
+			Feedback->ShowHint(TEXT("guard"), TEXT("A raised shield stops light attacks. A heavy attack [F] breaks the guard."), 7.f, 2);
+		}
 		break;
 	default:
 		break;
@@ -399,12 +404,26 @@ void AMilPlayerCharacter::PressAbility(const FGameplayTag& Tag)
 	if (TryActivateAbilityByTag(Tag))
 	{
 		BufferedTag = FGameplayTag();
+		return;
 	}
-	else
+
+	// An echo that is not ready is not buffered: the player is told why instead.
+	if (Tag.MatchesTag(MilTags::Ability_Echo))
 	{
-		BufferedTag = Tag;
-		BufferedUntil = GetWorld()->GetTimeSeconds() + InputBufferTime;
+		if (UMilFeedback* Feedback = UMilFeedback::Get(this))
+		{
+			const bool bRuna = Tag == MilTags::Ability_Echo_Runa;
+			Feedback->NotifyEchoRefused(bRuna ? TEXT("Runa") : TEXT("Hale"));
+			if (bRuna && GetCooldownRemaining(MilTags::Cooldown_Echo_Runa) <= 0.f && GetHealth() >= GetMaxHealth() - 0.5f)
+			{
+				Feedback->ShowHint(TEXT("runa_full"), TEXT("Runa mends wounds. You have none right now."), 4.f, 2);
+			}
+		}
+		return;
 	}
+
+	BufferedTag = Tag;
+	BufferedUntil = GetWorld()->GetTimeSeconds() + InputBufferTime;
 }
 
 void AMilPlayerCharacter::ReleaseAbility(const FGameplayTag& Tag)

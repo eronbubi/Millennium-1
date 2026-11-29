@@ -8,6 +8,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/MilFeedback.h"
 #include "Game/MilGameMode.h"
 #include "Game/MilRunState.h"
 #include "Story/MilDialoguePlayer.h"
@@ -22,6 +23,10 @@ namespace
 	const FLinearColor ColorText(0.92f, 0.90f, 0.85f, 1.f);
 	const FLinearColor ColorMuted(0.72f, 0.72f, 0.72f, 1.f);
 	const FLinearColor ColorSpeaker(0.86f, 0.74f, 0.45f, 1.f);
+	const FLinearColor ColorGuard(0.45f, 0.48f, 0.54f, 1.f);
+	const FLinearColor ColorGuardUp(0.80f, 0.86f, 0.95f, 1.f);
+	const FLinearColor ColorHint(0.95f, 0.93f, 0.86f, 1.f);
+	const FLinearColor ColorMend(0.40f, 0.90f, 0.48f, 0.85f);
 }
 
 void AMilHUD::DrawBar(float X, float Y, float Width, float Height, float Fraction, const FLinearColor& Fill, const FLinearColor& Back)
@@ -80,12 +85,50 @@ void AMilHUD::DrawHUD()
 		}
 
 		const float BarWidth = 90.f;
-		DrawBar(Screen.X - BarWidth * 0.5f, Screen.Y, BarWidth, 6.f, Character->GetHealth() / FMath::Max(1.f, Character->GetMaxHealth()), ColorEnemy, ColorBack);
+		const float BarLeft = Screen.X - BarWidth * 0.5f;
+		DrawBar(BarLeft, Screen.Y, BarWidth, 6.f, Character->GetHealth() / FMath::Max(1.f, Character->GetMaxHealth()), ColorEnemy, ColorBack);
+
+		// Enemies that can block show their guard: it drains with every blocked
+		// hit and breaks when it is empty or when a heavy attack lands on it.
+		const AMilEnemyCharacter* Enemy = Cast<AMilEnemyCharacter>(Character);
+		if (Enemy && Enemy->bCanBlock)
+		{
+			const bool bGuardUp = Character->HasStateTag(MilTags::State_Blocking);
+			DrawBar(BarLeft, Screen.Y + 10.f, BarWidth, 3.f, Character->GetStamina() / FMath::Max(1.f, Character->GetMaxStamina()), bGuardUp ? ColorGuardUp : ColorGuard, ColorBack);
+			if (bGuardUp)
+			{
+				DrawLabel(TEXT("GUARD"), Screen.X, Screen.Y - 22.f, ColorGuardUp, 1.1f, true);
+			}
+		}
+		if (Character->IsStaggered())
+		{
+			DrawLabel(TEXT("STAGGERED"), Screen.X, Screen.Y - 22.f, ColorSpeaker, 1.1f, true);
+		}
 
 		if (Player && Player->GetLockTarget() == Character)
 		{
 			const FVector Chest = Project(Character->GetActorLocation() + FVector(0.f, 0.f, 30.f));
 			DrawRect(ColorText, Chest.X - 4.f, Chest.Y - 4.f, 8.f, 8.f);
+		}
+	}
+
+	UMilFeedback* Feedback = UMilFeedback::Get(this);
+
+	// Words that rise from where something happened: BLOCKED, GUARD BROKEN, +25.
+	if (Feedback)
+	{
+		const double RealNow = GetWorld()->GetRealTimeSeconds();
+		for (const FMilFloatingText& Entry : Feedback->GetFloatingTexts())
+		{
+			const FVector Screen = Project(Entry.Location);
+			if (Screen.Z <= 0.f)
+			{
+				continue;
+			}
+			const float Alpha = FMath::Clamp(static_cast<float>(RealNow - Entry.StartTime) / UMilFeedback::FloatingTextLifetime, 0.f, 1.f);
+			FLinearColor Color = Entry.Color;
+			Color.A = 1.f - FMath::Square(Alpha);
+			DrawLabel(Entry.Text, Screen.X, Screen.Y - 30.f - Alpha * 46.f, Color, Entry.Scale, true);
 		}
 	}
 
@@ -152,27 +195,57 @@ void AMilHUD::DrawHUD()
 		}
 	}
 
+	// Above the subtitles: a hint that explains a rule the first time it matters.
+	if (Feedback)
+	{
+		FString Hint;
+		float HintAlpha = 0.f;
+		if (Feedback->GetCurrentHint(Hint, HintAlpha))
+		{
+			const float Scale = 1.3f;
+			float HintWidth = 0.f;
+			float HintHeight = 0.f;
+			GetTextSize(Hint, HintWidth, HintHeight, Font, Scale);
+			const float X = (Width - HintWidth) * 0.5f;
+			const float Y = Height - 222.f;
+			FLinearColor Back = ColorBack;
+			Back.A *= HintAlpha;
+			FLinearColor Front = ColorHint;
+			Front.A = HintAlpha;
+			DrawRect(Back, X - 16.f, Y - 8.f, HintWidth + 32.f, HintHeight + 16.f);
+			DrawText(Hint, Front, X, Y, Font, Scale);
+		}
+	}
+
 	if (!Player)
 	{
 		return;
 	}
 
-	// Top left: Eskil's health and stamina.
+	// Top left: Eskil's health and stamina. The frame glows while Runa heals.
 	const float BarX = 40.f;
 	const float BarY = 40.f;
+	if (Player->HasStateTag(MilTags::Effect_Mend))
+	{
+		DrawRect(ColorMend, BarX - 5.f, BarY - 5.f, 370.f, 26.f);
+	}
 	DrawBar(BarX, BarY, 360.f, 16.f, Player->GetHealth() / FMath::Max(1.f, Player->GetMaxHealth()), ColorHealth, ColorBack);
 	DrawBar(BarX, BarY + 26.f, 300.f, 10.f, Player->GetStamina() / FMath::Max(1.f, Player->GetMaxStamina()), ColorStamina, ColorBack);
 
-	// Bottom left: the echoes Eskil has remembered, ready or with seconds left.
+	// Bottom left: the echoes Eskil has remembered, with what they do and a bar
+	// that fills while they come back.
 	struct FEchoRow
 	{
 		const TCHAR* Key;
 		const TCHAR* Name;
+		const TCHAR* Effect;
+		const TCHAR* Hint;
 		FGameplayTag Cooldown;
+		float CooldownLength;
 	};
 	const FEchoRow Rows[] = {
-		{ TEXT("Q"), TEXT("Hale"), MilTags::Cooldown_Echo_Hale },
-		{ TEXT("E"), TEXT("Runa"), MilTags::Cooldown_Echo_Runa },
+		{ TEXT("Q"), TEXT("Hale"), TEXT("Shield bash"), TEXT("Hale [Q]: his shield slams the enemies in front of you. They stagger, and a raised guard breaks."), MilTags::Cooldown_Echo_Hale, 8.f },
+		{ TEXT("E"), TEXT("Runa"), TEXT("Heal"), TEXT("Runa [E]: she heals you at once, and a little more over the next seconds."), MilTags::Cooldown_Echo_Runa, 20.f },
 	};
 
 	TArray<const FEchoRow*> Unlocked;
@@ -181,24 +254,36 @@ void AMilHUD::DrawHUD()
 		if (!RunState || RunState->IsEchoUnlocked(Row.Name))
 		{
 			Unlocked.Add(&Row);
+			if (Feedback)
+			{
+				Feedback->ShowHint(Row.Name, Row.Hint, 8.f, 1);
+			}
 		}
 	}
 
 	if (Unlocked.Num() > 0)
 	{
-		const float RowHeight = 32.f;
+		const float RowHeight = 40.f;
+		const float PanelWidth = 280.f;
 		const float PanelHeight = Unlocked.Num() * RowHeight + 12.f;
 		const float PanelY = Height - 28.f - PanelHeight;
-		DrawRect(ColorBack, BarX - 12.f, PanelY, 190.f, PanelHeight);
+		DrawRect(ColorBack, BarX - 12.f, PanelY, PanelWidth, PanelHeight);
 
 		for (int32 Index = 0; Index < Unlocked.Num(); ++Index)
 		{
 			const FEchoRow& Row = *Unlocked[Index];
+			const float RowY = PanelY + 8.f + Index * RowHeight;
 			const float Remaining = Player->GetCooldownRemaining(Row.Cooldown);
+			const bool bRefused = Feedback && Feedback->GetSecondsSinceEchoRefused(Row.Name) < 0.35f;
+			const FLinearColor Color = bRefused ? ColorHealth : (Remaining > 0.f ? ColorMuted : ColorEcho);
+
 			const FString Text = Remaining > 0.f
 				? FString::Printf(TEXT("[%s] %s  %.0f"), Row.Key, Row.Name, FMath::CeilToFloat(Remaining))
-				: FString::Printf(TEXT("[%s] %s"), Row.Key, Row.Name);
-			DrawLabel(Text, BarX, PanelY + 8.f + Index * RowHeight, Remaining > 0.f ? ColorMuted : ColorEcho, 1.4f);
+				: FString::Printf(TEXT("[%s] %s  -  %s"), Row.Key, Row.Name, Row.Effect);
+			DrawLabel(Text, BarX, RowY, Color, 1.4f);
+
+			const float Ready = 1.f - FMath::Clamp(Remaining / Row.CooldownLength, 0.f, 1.f);
+			DrawBar(BarX, RowY + 26.f, PanelWidth - 28.f, 3.f, Ready, Remaining > 0.f ? ColorMuted : ColorEcho, ColorBack);
 		}
 	}
 

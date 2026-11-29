@@ -4,9 +4,12 @@
 #include "AbilitySystemComponent.h"
 #include "Characters/MilCharacterBase.h"
 #include "Characters/MilEchoActor.h"
+#include "Characters/MilPlayerCharacter.h"
 #include "Core/MilGameplayTags.h"
 #include "Engine/GameInstance.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/World.h"
+#include "Game/MilFeedback.h"
 #include "Game/MilRunState.h"
 #include "TimerManager.h"
 
@@ -85,7 +88,7 @@ UMilAbility_EchoHale::UMilAbility_EchoHale()
 	SetAssetTags(FGameplayTagContainer(MilTags::Ability_Echo_Hale));
 
 	EchoName = TEXT("Hale");
-	CooldownDuration = 6.f;
+	CooldownDuration = 8.f;
 	CooldownTags.AddTag(MilTags::Cooldown_Echo_Hale);
 }
 
@@ -98,8 +101,55 @@ void UMilAbility_EchoHale::PerformEcho(AMilCharacterBase* Character)
 		System->SetLooseGameplayTagCount(MilTags::State_Shieldwall, 1);
 	}
 
-	ShieldEcho = SpawnEcho(Character, FVector(95.f, 0.f, 0.f), 0.f, true, ShieldDuration);
+	// The ghost appears close to Eskil and surges forward with the shield.
+	ShieldEcho = SpawnEcho(Character, FVector(55.f, 0.f, 0.f), 0.f, true, ShieldDuration);
+	if (AMilEchoActor* Echo = ShieldEcho.Get())
+	{
+		Echo->Lunge(70.f, 0.12f);
+	}
+
+	const FVector Ground = Character->GetActorLocation() + Character->GetActorForwardVector() * 110.f - FVector(0.f, 0.f, 90.f);
+	AMilEchoPulse::Spawn(Character->GetWorld(), Ground, BashRange, 0.38f, FLinearColor(0.55f, 0.75f, 1.f), 9000.f);
+	if (AMilPlayerCharacter* Player = Cast<AMilPlayerCharacter>(Character))
+	{
+		Player->AddCameraShake(6.f);
+	}
+
 	Character->GetWorldTimerManager().SetTimer(ShieldTimer, this, &UMilAbility_EchoHale::OnShieldExpired, ShieldDuration, false);
+
+	// The bash comes last, so the shield is fully up when its hits resolve.
+	LastBashHits = Bash(Character);
+}
+
+int32 UMilAbility_EchoHale::Bash(AMilCharacterBase* Character)
+{
+	UWorld* World = Character->GetWorld();
+
+	TArray<FOverlapResult> Overlaps;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(MilEchoBash), false, Character);
+	World->OverlapMultiByObjectType(Overlaps, Character->GetActorLocation(), FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(BashRange), Params);
+
+	TArray<AMilCharacterBase*> Targets;
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AMilCharacterBase* Target = Cast<AMilCharacterBase>(Overlap.GetActor());
+		if (Target && !Target->IsDead() && Character->IsHostileTo(Target) && Character->IsInFront(Target, 0.2f))
+		{
+			Targets.AddUnique(Target);
+		}
+	}
+
+	FMilHitInfo Hit;
+	Hit.Attacker = Character;
+	Hit.Damage = BashDamage;
+	Hit.bBreaksGuard = true;
+	Hit.StaggerDuration = BashStagger;
+	Hit.PushSpeed = BashPushSpeed;
+	for (AMilCharacterBase* Target : Targets)
+	{
+		Target->ReceiveHit(Hit);
+	}
+	return Targets.Num();
 }
 
 void UMilAbility_EchoHale::OnShieldExpired()
@@ -137,10 +187,32 @@ UMilAbility_EchoRuna::UMilAbility_EchoRuna()
 	CooldownTags.AddTag(MilTags::Cooldown_Echo_Runa);
 }
 
+bool UMilAbility_EchoRuna::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, OUT FGameplayTagContainer* OptionalRelevantTags) const
+{
+	if (!Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags))
+	{
+		return false;
+	}
+
+	// Calling her without a wound would only waste the cooldown.
+	const AMilCharacterBase* Character = ActorInfo ? Cast<AMilCharacterBase>(ActorInfo->AvatarActor.Get()) : nullptr;
+	return Character && Character->GetHealth() < Character->GetMaxHealth() - 0.5f;
+}
+
 void UMilAbility_EchoRuna::PerformEcho(AMilCharacterBase* Character)
 {
-	// The effect heals when it is applied and then once per period, including
-	// the moment it expires.
+	const float HealthBefore = Character->GetHealth();
+
+	// First her hands: a part of the healing arrives at once.
+	FGameplayEffectSpecHandle Instant = MakeOutgoingGameplayEffectSpec(UMilGE_Heal::StaticClass(), 1.f);
+	if (Instant.IsValid())
+	{
+		Instant.Data->SetSetByCallerMagnitude(MilTags::Data_Heal, InstantHeal);
+		ApplyGameplayEffectSpecToOwner(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, Instant);
+	}
+
+	// Then the bandage: the effect heals when it is applied and once per period,
+	// including the moment it expires.
 	const int32 TickCount = FMath::FloorToInt32(HealDuration / UMilGE_Mend::MendPeriod) + 1;
 	const float HealPerTick = HealTotal / FMath::Max(1, TickCount);
 
@@ -153,6 +225,16 @@ void UMilAbility_EchoRuna::PerformEcho(AMilCharacterBase* Character)
 		ApplyGameplayEffectSpecToOwner(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, Spec);
 	}
 
-	SpawnEcho(Character, FVector(0.f, 85.f, 0.f), -90.f, false, 1.6f);
+	SpawnEcho(Character, FVector(0.f, 85.f, 0.f), -90.f, false, 1.8f);
+
+	const FVector Ground = Character->GetActorLocation() - FVector(0.f, 0.f, 90.f);
+	AMilEchoPulse::Spawn(Character->GetWorld(), Ground, 170.f, 0.6f, FLinearColor(0.55f, 1.f, 0.62f), 7000.f);
+
+	if (UMilFeedback* Feedback = UMilFeedback::Get(Character))
+	{
+		const int32 Gained = FMath::RoundToInt32(Character->GetHealth() - HealthBefore);
+		Feedback->AddFloatingText(Character->GetActorLocation() + FVector(0.f, 0.f, 115.f), FString::Printf(TEXT("+%d"), Gained), FLinearColor(0.50f, 0.95f, 0.55f), 1.8f);
+	}
+
 	Finish(false);
 }
